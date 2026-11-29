@@ -1,0 +1,448 @@
+'use client'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
+import { kumpulkan, simpanJawaban, type StatusSimpan } from '@/lib/aksi-peserta'
+import { huruf, type Jawaban, type SoalPublik } from '@/lib/soal'
+import { tunggu } from '@/lib/unggah'
+import { GambarSoal } from './GambarSoal'
+import { Ikon } from './Ikon'
+import { Wordmark } from './Shell'
+import { Teks } from './Teks'
+
+type Isi = { jawaban: Jawaban; ragu: boolean }
+type Status = 'menyimpan' | 'tersimpan' | 'gagal'
+
+const terisi = (j: Jawaban | undefined) => (Array.isArray(j) ? j.some((x) => x.trim() !== '') : !!j)
+
+function jamMenit(ms: number) {
+  const t = Math.max(0, Math.ceil(ms / 1000))
+  const j = Math.floor(t / 3600)
+  const m = String(Math.floor((t % 3600) / 60)).padStart(2, '0')
+  const d = String(t % 60).padStart(2, '0')
+  return j ? `${j}:${m}:${d}` : `${m}:${d}`
+}
+
+export function Ujian(p: {
+  attemptId: string
+  judul: string
+  nomor: number
+  batas: string
+  kiniServer: number
+  soal: SoalPublik[]
+  awal: Record<string, Isi>
+}) {
+  const router = useRouter()
+  const n = p.soal.length
+  const [idx, setIdx] = useState(0)
+  const [isi, setIsi] = useState(p.awal)
+  const [status, setStatus] = useState<Record<string, Status>>({})
+  const [sembunyi, setSembunyi] = useState(false)
+  const [sisa, setSisa] = useState(() => Date.parse(p.batas) - p.kiniServer)
+  const [galatKumpul, setGalatKumpul] = useState('')
+  const [mengumpulkan, mulaiKumpul] = useTransition()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const lembar = useRef<HTMLDialogElement>(null)
+  const selisihJam = useRef(0)
+  const antre = useRef(new Map<string, Isi>())
+  const jalan = useRef(new Set<string>())
+  const ulang = useRef(new Map<string, number>())
+  const tunda = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const tutup = useRef(false)
+
+  const soal = p.soal[idx]
+  const isiIni = isi[soal.id] ?? { jawaban: null, ragu: false }
+
+  // Kirim jawaban terbaru satu soal. Jika gagal, coba lagi dengan jeda yang makin panjang.
+  const kirim = useCallback(
+    async function kirimSoal(qid: string): Promise<void> {
+      if (jalan.current.has(qid) || tutup.current) return
+      const data = antre.current.get(qid)
+      if (!data) return
+      antre.current.delete(qid)
+      jalan.current.add(qid)
+      setStatus((s) => ({ ...s, [qid]: 'menyimpan' }))
+      let hasil: StatusSimpan
+      try {
+        hasil = await simpanJawaban(p.attemptId, qid, data.jawaban, data.ragu)
+      } catch {
+        hasil = { ok: false, galat: 'Jaringan terputus.' }
+      }
+      jalan.current.delete(qid)
+      if (hasil.ok) {
+        ulang.current.delete(qid)
+        if (antre.current.has(qid)) return kirimSoal(qid)
+        setStatus((s) => ({ ...s, [qid]: 'tersimpan' }))
+        return
+      }
+      if (hasil.selesai) {
+        tutup.current = true
+        router.replace(`/hasil/${p.attemptId}`)
+        return
+      }
+      if (!antre.current.has(qid)) antre.current.set(qid, data)
+      setStatus((s) => ({ ...s, [qid]: 'gagal' }))
+      const ke = (ulang.current.get(qid) ?? 0) + 1
+      ulang.current.set(qid, ke)
+      setTimeout(() => kirimSoal(qid), Math.min(15_000, 1000 * 2 ** ke))
+    },
+    [p.attemptId, router],
+  )
+
+  function ubah(qid: string, ubahan: Partial<Isi>, jeda = 0) {
+    const baru = { ...(isi[qid] ?? { jawaban: null, ragu: false }), ...ubahan }
+    setIsi({ ...isi, [qid]: baru })
+    setStatus((s) => ({ ...s, [qid]: 'menyimpan' }))
+    antre.current.set(qid, baru)
+    clearTimeout(tunda.current.get(qid))
+    if (jeda) tunda.current.set(qid, setTimeout(() => kirim(qid), jeda))
+    else kirim(qid)
+  }
+
+  function pilih(id: string) {
+    if (soal.tipe === 'pilihan_ganda') return ubah(soal.id, { jawaban: isiIni.jawaban === id ? null : id })
+    const lama = Array.isArray(isiIni.jawaban) ? isiIni.jawaban : []
+    ubah(soal.id, { jawaban: lama.includes(id) ? lama.filter((x) => x !== id) : [...lama, id] })
+  }
+
+  const pindah = useCallback((d: number) => setIdx((i) => Math.min(n - 1, Math.max(0, i + d))), [n])
+
+  const kumpulkanSekarang = useCallback(() => {
+    mulaiKumpul(async () => {
+      setGalatKumpul('')
+      // Kirim sisa antrean dulu, tunggu paling lama 8 detik.
+      for (const [qid, t] of tunda.current) {
+        clearTimeout(t)
+        kirim(qid)
+      }
+      await tunggu(() => !antre.current.size && !jalan.current.size, 8000)
+      tutup.current = true
+      try {
+        await kumpulkan(p.attemptId)
+      } catch {
+        tutup.current = false
+        setGalatKumpul('Jawaban belum terkumpul karena koneksi terputus. Periksa internet, lalu tekan Kumpulkan lagi.')
+        if (!dialog.current?.open) dialog.current?.showModal()
+      }
+    })
+  }, [kirim, p.attemptId])
+
+  // Timer dihitung dari batas waktu di server, jadi tetap benar walau halaman dimuat ulang.
+  const kumpulRef = useRef(kumpulkanSekarang)
+  useEffect(() => {
+    kumpulRef.current = kumpulkanSekarang
+  }, [kumpulkanSekarang])
+  useEffect(() => {
+    selisihJam.current = p.kiniServer - Date.now()
+    const t = setInterval(() => {
+      const s = Date.parse(p.batas) - (Date.now() + selisihJam.current)
+      setSisa(s)
+      if (s <= 0) {
+        clearInterval(t)
+        kumpulRef.current()
+      }
+    }, 1000)
+    return () => clearInterval(t)
+  }, [p.batas, p.kiniServer])
+
+  // Keyboard: A sampai E memilih opsi, panah kiri dan kanan pindah soal.
+  const pilihRef = useRef(pilih)
+  useEffect(() => {
+    pilihRef.current = pilih
+  })
+  useEffect(() => {
+    function tekan(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement
+      if (t.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return
+      if (e.key === 'ArrowRight') pindah(1)
+      else if (e.key === 'ArrowLeft') pindah(-1)
+      else {
+        const k = 'abcde'.indexOf(e.key.toLowerCase())
+        const o = soal.opsi[k]
+        if (o) pilihRef.current(o.id)
+        else return
+      }
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', tekan)
+    return () => window.removeEventListener('keydown', tekan)
+  }, [pindah, soal])
+
+  const dijawab = p.soal.filter((q) => terisi(isi[q.id]?.jawaban)).length
+  const ragu = p.soal.filter((q) => isi[q.id]?.ragu).length
+  const kosong = n - dijawab
+  const st = status[soal.id]
+  const teksStatus =
+    sisa <= 0
+      ? 'Waktu habis. Mengumpulkan jawaban…'
+      : st === 'gagal'
+        ? 'Belum tersimpan, mencoba lagi'
+        : st === 'menyimpan'
+          ? 'Menyimpan…'
+          : st === 'tersimpan'
+            ? 'Jawaban tersimpan'
+            : terisi(isiIni.jawaban)
+              ? 'Jawaban tersimpan'
+              : ''
+  const peringatanWaktu = sisa <= 60_000 ? 'Sisa waktu 1 menit.' : sisa <= 300_000 ? 'Sisa waktu 5 menit.' : ''
+
+  function bukaKumpul() {
+    lembar.current?.close()
+    dialog.current?.showModal()
+  }
+
+  const panel = (keLembar: boolean) => (
+    <>
+      {!keLembar && <h2>Nomor soal</h2>}
+      <div className="grid-nomor">
+        {p.soal.map((q, i) => {
+          const j = terisi(isi[q.id]?.jawaban)
+          const r = isi[q.id]?.ragu
+          return (
+            <button
+              key={q.id}
+              type="button"
+              className={`sel mono ${r ? 'ragu' : j ? 'dijawab' : ''}`}
+              aria-current={i === idx}
+              aria-label={`Soal ${i + 1}, ${r ? 'ragu-ragu' : j ? 'dijawab' : 'belum dijawab'}`}
+              onClick={() => {
+                setIdx(i)
+                if (keLembar) lembar.current?.close()
+              }}
+            >
+              {i + 1}
+            </button>
+          )
+        })}
+      </div>
+      <div className="legenda-nomor">
+        <span>
+          <i className="dijawab" /> Dijawab · {p.soal.filter((q) => terisi(isi[q.id]?.jawaban) && !isi[q.id]?.ragu).length}
+        </span>
+        <span>
+          <i className="ragu" /> Ragu-ragu · {ragu}
+        </span>
+        <span>
+          <i /> Belum dijawab · {p.soal.filter((q) => !terisi(isi[q.id]?.jawaban) && !isi[q.id]?.ragu).length}
+        </span>
+      </div>
+      <button type="button" className="btn btn-primer btn-penuh" onClick={bukaKumpul}>
+        Kumpulkan jawaban
+      </button>
+      <p className="kecil redup">Kunci dan pembahasan baru terlihat setelah dikumpulkan.</p>
+    </>
+  )
+
+  const tombolLanjut =
+    idx < n - 1 ? (
+      <button type="button" className="btn btn-primer" onClick={() => pindah(1)}>
+        Berikutnya
+      </button>
+    ) : (
+      <button type="button" className="btn btn-primer" onClick={bukaKumpul}>
+        Kumpulkan
+      </button>
+    )
+
+  return (
+    <div className="tes">
+      <header className="tes-atas">
+        <Link href="/beranda" className="btn btn-ikon hanya-ponsel" aria-label="Keluar dari tes. Waktu tetap berjalan.">
+          <Ikon n="tutup" />
+        </Link>
+        <Wordmark />
+        <div className="tes-judul hanya-desktop">
+          <b>{p.judul}</b>
+          <span>
+            Percobaan ke-{p.nomor} · {n} soal acak
+          </span>
+        </div>
+        <div className="tes-judul hanya-ponsel">
+          <b>
+            Soal {idx + 1} dari {n}
+          </b>
+          <span>{p.judul}</span>
+        </div>
+        <div className="kemajuan">
+          <span className="kemajuan-teks">
+            {dijawab} dari {n} dijawab
+          </span>
+          <div className="bilah" role="progressbar" aria-label="Soal dijawab" aria-valuemin={0} aria-valuemax={n} aria-valuenow={dijawab}>
+            <i style={{ width: `${(dijawab / n) * 100}%` }} />
+          </div>
+        </div>
+        <div className="timer mono" role="timer" aria-label="Sisa waktu">
+          {sembunyi ? (
+            <Ikon n="jam" />
+          ) : (
+            <>
+              <Ikon n="jam" />
+              {jamMenit(sisa)} <small>tersisa</small>
+            </>
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn btn-ikon"
+          aria-pressed={sembunyi}
+          aria-label={sembunyi ? 'Tampilkan timer' : 'Sembunyikan timer'}
+          title={sembunyi ? 'Tampilkan timer' : 'Sembunyikan timer'}
+          onClick={() => setSembunyi(!sembunyi)}
+        >
+          <Ikon n={sembunyi ? 'mataTutup' : 'mata'} />
+        </button>
+        <Link href="/beranda" className="btn btn-sekunder hanya-desktop" title="Waktu tetap berjalan setelah keluar">
+          Keluar
+        </Link>
+        <p className="sr-only" aria-live="polite">
+          {peringatanWaktu}
+        </p>
+      </header>
+
+      <main className="tes-isi">
+        <section className="kartu kartu-soal" aria-labelledby="judul-soal">
+          <div className="soal-atas">
+            <h1 id="judul-soal" className="nomor" style={{ fontSize: 14, fontWeight: 500 }}>
+              <span className="hanya-desktop">
+                <b>Soal {idx + 1}</b> dari {n}
+              </span>
+              <span className="hanya-ponsel">
+                {dijawab} dijawab · {ragu} ragu
+              </span>
+            </h1>
+            <button type="button" className="btn btn-sekunder btn-ragu" aria-pressed={isiIni.ragu} onClick={() => ubah(soal.id, { ragu: !isiIni.ragu })}>
+              <Ikon n="bendera" />
+              <span className="hanya-desktop">Tandai ragu-ragu</span>
+              <span className="hanya-ponsel">Ragu-ragu</span>
+            </button>
+          </div>
+          {soal.konteks && <Teks isi={soal.konteks} className="konteks" />}
+          <Teks isi={soal.pertanyaan} className="pertanyaan" nomorKosong={soal.tipe === 'isian'} />
+          <GambarSoal gambar={soal.gambar} />
+          {soal.tipe === 'isian' ? (
+            <div className="tumpuk">
+              {Array.from({ length: soal.jumlahKosong }, (_, k) => {
+                const nilai = Array.isArray(isiIni.jawaban) ? (isiIni.jawaban[k] ?? '') : ''
+                return (
+                  <div key={k}>
+                    <label className="label" htmlFor={`isian-${k}`}>
+                      Jawaban bagian ({k + 1})
+                    </label>
+                    <input
+                      id={`isian-${k}`}
+                      className="input"
+                      autoComplete="off"
+                      maxLength={500}
+                      value={nilai}
+                      onChange={(e) => {
+                        const arr = Array.from({ length: soal.jumlahKosong }, (_, x) =>
+                          Array.isArray(isiIni.jawaban) ? (isiIni.jawaban[x] ?? '') : '',
+                        )
+                        arr[k] = e.target.value
+                        ubah(soal.id, { jawaban: arr }, 700)
+                      }}
+                      onBlur={() => {
+                        if (tunda.current.has(soal.id)) {
+                          clearTimeout(tunda.current.get(soal.id))
+                          tunda.current.delete(soal.id)
+                          kirim(soal.id)
+                        }
+                      }}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="opsi-daftar" role="group" aria-labelledby="judul-soal">
+              {soal.tipe === 'kotak_centang' && <p className="kecil redup">Pilih semua jawaban yang benar.</p>}
+              {soal.opsi.map((o, k) => {
+                const dipilih = Array.isArray(isiIni.jawaban) ? isiIni.jawaban.includes(o.id) : isiIni.jawaban === o.id
+                return (
+                  <button key={o.id} type="button" className="opsi" aria-pressed={dipilih} onClick={() => pilih(o.id)}>
+                    <span className="huruf" aria-hidden="true">
+                      {huruf(k)}
+                    </span>
+                    <span className="sr-only">Opsi {huruf(k)}:</span>
+                    <span className="isi">
+                      <Teks isi={o.teks} as="span" />
+                      {o.gambar && <GambarSoal gambar={[o.gambar]} kecil />}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <div className="soal-bawah">
+            <button type="button" className="btn btn-sekunder" disabled={idx === 0} onClick={() => pindah(-1)}>
+              Sebelumnya
+            </button>
+            <span className={`status-simpan ${st === 'gagal' ? 'gagal' : ''}`} role="status">
+              {teksStatus && st !== 'gagal' && st !== 'menyimpan' && sisa > 0 && <Ikon n="centang" ukuran={16} />}
+              {teksStatus}
+            </span>
+            {tombolLanjut}
+          </div>
+        </section>
+
+        <aside className="kartu panel-nomor" aria-label="Daftar nomor soal">
+          {panel(false)}
+        </aside>
+      </main>
+
+      <nav className="tes-bawah" aria-label="Navigasi soal">
+        <button type="button" className="btn btn-sekunder btn-ikon" aria-label="Soal sebelumnya" disabled={idx === 0} onClick={() => pindah(-1)}>
+          <Ikon n="kiri" />
+        </button>
+        <button type="button" className="btn btn-sekunder" onClick={() => lembar.current?.showModal()}>
+          <Ikon n="grid" /> Nomor
+        </button>
+        {tombolLanjut}
+      </nav>
+
+      <dialog
+        ref={lembar}
+        className="lembar"
+        aria-labelledby="judul-lembar"
+        onClick={(e) => e.target === e.currentTarget && lembar.current?.close()}
+      >
+        <div className="lembar-pegangan" />
+        <div className="lembar-kepala">
+          <h2 id="judul-lembar">Nomor soal</h2>
+          <button type="button" className="btn btn-hantu" onClick={() => lembar.current?.close()}>
+            Tutup
+          </button>
+        </div>
+        <div className="tumpuk">{panel(true)}</div>
+      </dialog>
+
+      <dialog ref={dialog} className="dialog" aria-labelledby="judul-kumpul" aria-describedby="isi-kumpul">
+        <h2 id="judul-kumpul">Kumpulkan sekarang?</h2>
+        <p id="isi-kumpul">
+          {kosong || ragu
+            ? `Masih ada ${kosong} soal kosong dan ${ragu} soal ragu-ragu. Setelah dikumpulkan, jawaban tidak bisa diubah.`
+            : 'Semua soal sudah dijawab. Setelah dikumpulkan, jawaban tidak bisa diubah.'}
+        </p>
+        {galatKumpul && (
+          <p className="galat-teks" role="alert">
+            {galatKumpul}
+          </p>
+        )}
+        <div className="dialog-aksi">
+          <button type="button" className="btn btn-sekunder" autoFocus onClick={() => dialog.current?.close()} disabled={mengumpulkan}>
+            Kembali mengerjakan
+          </button>
+          <button
+            type="button"
+            className="btn btn-primer"
+            disabled={mengumpulkan}
+            onClick={kumpulkanSekarang}
+          >
+            {mengumpulkan ? 'Mengumpulkan…' : 'Kumpulkan'}
+          </button>
+        </div>
+      </dialog>
+    </div>
+  )
+}

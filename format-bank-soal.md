@@ -1,0 +1,163 @@
+# Format bank soal JamTerbangIn (versi 1)
+
+Bank soal diolah di luar aplikasi (misalnya oleh AI) menjadi satu file:
+
+- `.json` jika soal tidak memakai gambar, atau
+- `.zip` berisi tepat satu file `.json` ditambah file gambar yang dirujuk soal.
+
+Aplikasi memeriksa seluruh isi file sebelum menyimpan. Jika ada satu saja kesalahan, seluruh file ditolak dan daftar kesalahan ditampilkan per soal.
+
+## Struktur file
+
+```json
+{
+  "format": "jamterbangin.bank-soal",
+  "versi": 1,
+  "judul": "Matematika Wajib Kelas 12",
+  "mapel": "Matematika",
+  "jumlah_soal_per_tes": 50,
+  "durasi_menit": 90,
+  "soal": [ ... ]
+}
+```
+
+| Kolom | Wajib | Keterangan |
+| --- | --- | --- |
+| `format` | ya | Harus `"jamterbangin.bank-soal"`. |
+| `versi` | ya | Harus `1`. |
+| `judul` | ya | Nama bank soal, 1 sampai 120 karakter. |
+| `mapel` | tidak | Mata pelajaran. |
+| `jumlah_soal_per_tes` | tidak | Bilangan bulat 1 sampai 500. Bawaan 50. Admin bisa mengubahnya nanti. |
+| `durasi_menit` | tidak | Bilangan bulat 1 sampai 600. Bawaan 90. |
+| `soal` | ya | Daftar soal, minimal 1, maksimal 2000. |
+
+## Satu soal
+
+| Kolom | Wajib | Keterangan |
+| --- | --- | --- |
+| `id` | ya | Kode unik di dalam file, misalnya `q001`. Huruf, angka, `_` atau `-`, maksimal 40 karakter. |
+| `tipe` | ya | `pilihan_ganda`, `kotak_centang`, atau `isian`. |
+| `konteks` | tidak | Bacaan atau data pendukung yang tampil di atas pertanyaan. |
+| `pertanyaan` | ya | Teks pertanyaan. Untuk `isian`, setiap bagian kosong ditulis `___` (tiga garis bawah atau lebih). |
+| `gambar` | tidak | Daftar path gambar soal, misalnya `["gambar/q005.png"]`. |
+| `opsi` | untuk pilihan ganda dan kotak centang | 2 sampai 5 opsi: `{ "id": "a", "teks": "8", "gambar": "gambar/a.png" }`. `id` unik di dalam soal, `gambar` opsional. |
+| `kunci` | ya | Lihat tabel di bawah. Isi `[]` jika kunci belum diketahui. |
+| `pembahasan` | tidak | Penjelasan jawaban. Hanya tampil jika diisi. |
+| `acak_opsi` | tidak | `true` (bawaan) atau `false`. Matikan untuk opsi seperti "A dan B benar". |
+
+### Bentuk kunci
+
+| Tipe | Bentuk | Contoh |
+| --- | --- | --- |
+| `pilihan_ganda` | Daftar berisi paling banyak satu id opsi. | `["b"]` |
+| `kotak_centang` | Daftar id opsi yang benar, minimal satu. | `["a", "c"]` |
+| `isian` | Satu daftar jawaban yang diterima untuk setiap `___`, berurutan. | `[["8", "delapan"], ["x"]]` |
+
+Jawaban isian dibandingkan setelah spasi di awal dan akhir dibuang, huruf dijadikan kecil, dan spasi ganda dirapikan.
+
+### Soal tanpa kunci dan gambar yang belum ada
+
+- `"kunci": []` tetap diterima. Soal itu ditandai **Tanpa kunci** dan tidak pernah ikut diundi. Bank baru bisa ditandai Siap setelah semua kuncinya dilengkapi di editor.
+- Pada file `.json` biasa, path gambar tidak bisa diperiksa. Gambar itu diterima tetapi ditandai **Gambar belum ada**, lalu bisa diunggah di editor.
+- Pada file `.zip`, setiap path gambar wajib ada di dalam ZIP. Path dibaca relatif terhadap folder tempat file `.json` berada.
+- Jenis gambar yang diterima: `.png`, `.jpg`, `.jpeg`, `.webp`. Maksimal 5 MB per gambar.
+
+## Rumus
+
+Tulis rumus dengan LaTeX: `$...$` untuk rumus di dalam kalimat, `$$...$$` untuk rumus di baris sendiri. Tulis `\$` untuk tanda dolar biasa. Di dalam JSON, garis miring terbalik ditulis dua kali, misalnya `"$\\frac{1}{2}$"`.
+
+## Kesalahan yang membuat file ditolak
+
+- `format` atau `versi` salah.
+- `id` soal kosong atau ganda.
+- `tipe` tidak dikenal, `pertanyaan` kosong.
+- Pilihan ganda atau kotak centang dengan kurang dari 2 atau lebih dari 5 opsi, id opsi ganda, atau teks opsi dan gambar opsi sama-sama kosong.
+- Kunci yang tidak cocok dengan id opsi mana pun, atau pilihan ganda dengan lebih dari satu kunci.
+- Isian yang jumlah daftar kuncinya tidak sama dengan jumlah `___`, atau salah satu daftarnya kosong.
+- Path gambar yang tidak ada di dalam ZIP.
+
+Contoh pesan: `q012: kunci "e" tidak cocok dengan opsi mana pun`.
+
+## Contoh lengkap (6 soal)
+
+```json
+{
+  "format": "jamterbangin.bank-soal",
+  "versi": 1,
+  "judul": "Contoh Matematika dan Informatika",
+  "mapel": "Campuran",
+  "jumlah_soal_per_tes": 5,
+  "durasi_menit": 15,
+  "soal": [
+    {
+      "id": "q001",
+      "tipe": "pilihan_ganda",
+      "konteks": "Diketahui fungsi $f(x) = 2x^2 - 3x + 1$.",
+      "pertanyaan": "Nilai $f(3)$ adalah ...",
+      "opsi": [
+        { "id": "a", "teks": "8" },
+        { "id": "b", "teks": "10" },
+        { "id": "c", "teks": "12" },
+        { "id": "d", "teks": "18" },
+        { "id": "e", "teks": "19" }
+      ],
+      "kunci": ["b"],
+      "pembahasan": "$f(3) = 2 \\cdot 9 - 9 + 1 = 10$."
+    },
+    {
+      "id": "q002",
+      "tipe": "kotak_centang",
+      "pertanyaan": "Manakah yang termasuk bilangan prima?",
+      "opsi": [
+        { "id": "a", "teks": "2" },
+        { "id": "b", "teks": "4" },
+        { "id": "c", "teks": "5" },
+        { "id": "d", "teks": "9" }
+      ],
+      "kunci": ["a", "c"],
+      "pembahasan": "Bilangan prima hanya habis dibagi 1 dan dirinya sendiri."
+    },
+    {
+      "id": "q003",
+      "tipe": "isian",
+      "pertanyaan": "Satu byte terdiri dari ___ bit.",
+      "kunci": [["8", "delapan"]]
+    },
+    {
+      "id": "q004",
+      "tipe": "isian",
+      "pertanyaan": "Ibu kota Jawa Barat adalah ___, sedangkan ibu kota Jawa Timur adalah ___.",
+      "kunci": [["Bandung"], ["Surabaya"]],
+      "pembahasan": "Bandung dan Surabaya."
+    },
+    {
+      "id": "q005",
+      "tipe": "pilihan_ganda",
+      "pertanyaan": "Perhatikan grafik. Gradien garis tersebut adalah ...",
+      "gambar": ["gambar/q005.png"],
+      "opsi": [
+        { "id": "a", "teks": "$\\frac{1}{2}$" },
+        { "id": "b", "teks": "1" },
+        { "id": "c", "teks": "2" },
+        { "id": "d", "teks": "A dan B benar" }
+      ],
+      "kunci": ["c"],
+      "acak_opsi": false
+    },
+    {
+      "id": "q006",
+      "tipe": "pilihan_ganda",
+      "pertanyaan": "Gerbang logika yang menghasilkan 1 hanya jika kedua masukan bernilai 1 adalah ...",
+      "opsi": [
+        { "id": "a", "teks": "AND" },
+        { "id": "b", "teks": "OR" },
+        { "id": "c", "teks": "XOR" },
+        { "id": "d", "teks": "NOT" }
+      ],
+      "kunci": []
+    }
+  ]
+}
+```
+
+Jika diunggah sebagai `.json`, contoh ini diterima sebagai draf dengan dua tanda: `q005` gambar belum ada, dan `q006` tanpa kunci. Jika diunggah sebagai `.zip`, file `gambar/q005.png` harus ikut di dalam ZIP.

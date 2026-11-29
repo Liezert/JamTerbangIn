@@ -1,0 +1,278 @@
+'use server'
+import bcrypt from 'bcryptjs'
+import { randomInt, randomUUID } from 'node:crypto'
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { db, pasti } from './db'
+import { bacaBerkas } from './format-bank'
+import { POLA_UUID } from './percobaan'
+import { aksiUntuk } from './sesi'
+import { hitungKosong, punyaKunci, type Opsi, type Soal, type Tipe } from './soal'
+
+const MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  json: 'application/json',
+  zip: 'application/zip',
+}
+const POLA_PATH_GAMBAR = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpe?g|webp)$/
+
+const ekstensi = (nama: string) => nama.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? ''
+
+export type UnggahSiap = { ok: true; path: string; url: string } | { ok: false; galat: string }
+
+/** Tautan unggah langsung ke Supabase Storage, supaya file besar tidak lewat batas 4,5 MB Vercel. */
+export async function siapkanUnggah(jenis: 'impor' | 'gambar', namaFile: string, bankId?: string): Promise<UnggahSiap> {
+  await aksiUntuk('admin')
+  const ext = ekstensi(namaFile)
+  let path: string
+  if (jenis === 'impor') {
+    if (ext !== 'json' && ext !== 'zip') return { ok: false, galat: 'File harus berakhiran .json atau .zip.' }
+    path = `masuk/${randomUUID()}.${ext}`
+  } else {
+    if (!['png', 'jpg', 'jpeg', 'webp'].includes(ext)) return { ok: false, galat: 'Gambar harus PNG, JPG, atau WEBP.' }
+    if (!bankId || !POLA_UUID.test(bankId)) return { ok: false, galat: 'Bank soal tidak ditemukan.' }
+    path = `${bankId}/${randomUUID()}.${ext}`
+  }
+  const { data, error } = await db().storage.from(jenis).createSignedUploadUrl(path)
+  if (error || !data) return { ok: false, galat: 'Tautan unggah belum bisa dibuat. Coba lagi.' }
+  return { ok: true, path, url: data.signedUrl }
+}
+
+export type StatusImpor = { ok: true; bankId: string } | { ok: false; galat: string[] }
+
+export async function prosesImpor(path: string, namaFile: string): Promise<StatusImpor> {
+  await aksiUntuk('admin')
+  if (!/^masuk\/[0-9a-f-]{36}\.(json|zip)$/.test(path)) return { ok: false, galat: ['File unggahan tidak dikenal. Unggah ulang.'] }
+  const gudang = db().storage.from('impor')
+  try {
+    const { data: blob, error } = await gudang.download(path)
+    if (error || !blob) return { ok: false, galat: ['File belum sampai di server. Unggah ulang.'] }
+    const berkas = await bacaBerkas(path, new Uint8Array(await blob.arrayBuffer()))
+    if (!berkas.ok) return berkas
+
+    const bankId = randomUUID()
+    const peta = new Map<string, string>()
+    try {
+      const daftar = [...berkas.gambar]
+      for (let i = 0; i < daftar.length; i += 5) {
+        await Promise.all(
+          daftar.slice(i, i + 5).map(async ([ref, isi]) => {
+            const ext = ekstensi(ref)
+            const tujuan = `${bankId}/${randomUUID()}.${ext}`
+            pasti(await db().storage.from('gambar').upload(tujuan, isi, { contentType: MIME[ext] }))
+            peta.set(ref, tujuan)
+          }),
+        )
+      }
+      const ganti = (r: string) => peta.get(r) ?? r
+      const soal = berkas.bank.soal.map((s) => ({
+        ...s,
+        gambar: s.gambar.map(ganti),
+        opsi: s.opsi.map((o) => (o.gambar ? { ...o, gambar: ganti(o.gambar) } : o)),
+      }))
+      const { judul, mapel, jumlah_soal_per_tes, durasi_menit } = berkas.bank
+      pasti(
+        await db().rpc('impor_bank', {
+          p_bank: { id: bankId, judul, mapel, jumlah_soal_per_tes, durasi_menit, nama_file_sumber: namaFile.slice(0, 200) },
+          p_soal: soal,
+        }),
+      )
+    } catch (e) {
+      console.error('Impor gagal', e)
+      if (peta.size) await db().storage.from('gambar').remove([...peta.values()])
+      return { ok: false, galat: ['Bank soal belum tersimpan karena gangguan server. Tidak ada yang disimpan, coba unggah ulang.'] }
+    }
+    revalidatePath('/admin')
+    return { ok: true, bankId }
+  } finally {
+    await gudang.remove([path])
+  }
+}
+
+type SoalTersimpan = Pick<Soal, 'id' | 'bank_id' | 'pertanyaan' | 'gambar' | 'opsi' | 'gambar_hilang'>
+
+async function ambilSoal(id: string) {
+  if (!POLA_UUID.test(id)) return null
+  return pasti(
+    await db().from('questions').select('id,bank_id,pertanyaan,gambar,opsi,gambar_hilang').eq('id', id).maybeSingle<SoalTersimpan>(),
+  )
+}
+
+const sentuhBank = async (bankId: string) => {
+  await db().from('banks').update({ updated_at: new Date().toISOString() }).eq('id', bankId)
+}
+
+export type DataSoal = Pick<Soal, 'tipe' | 'konteks' | 'pertanyaan' | 'opsi' | 'kunci' | 'pembahasan' | 'acak_opsi'>
+export type StatusSoal = { ok: true; punya_kunci: boolean } | { ok: false; galat: string }
+
+const teksPendek = (x: unknown, maks: number) => typeof x === 'string' && x.length <= maks
+
+export async function simpanSoal(id: string, d: DataSoal): Promise<StatusSoal> {
+  await aksiUntuk('admin')
+  const lama = await ambilSoal(id)
+  if (!lama) return { ok: false, galat: 'Soal tidak ditemukan.' }
+  const tipe = d.tipe as Tipe
+  if (!['pilihan_ganda', 'kotak_centang', 'isian'].includes(tipe)) return { ok: false, galat: 'Tipe soal tidak dikenal.' }
+  if (!teksPendek(d.pertanyaan, 20000) || !(d.konteks === null || teksPendek(d.konteks, 20000)) || !(d.pembahasan === null || teksPendek(d.pembahasan, 20000)))
+    return { ok: false, galat: 'Teks soal terlalu panjang.' }
+  if (typeof d.acak_opsi !== 'boolean') return { ok: false, galat: 'Pengaturan acak opsi tidak sah.' }
+
+  const opsi: Opsi[] = []
+  let kunci: unknown[] = []
+  if (tipe === 'isian') {
+    if (!Array.isArray(d.kunci) || d.kunci.length > hitungKosong(d.pertanyaan) || !d.kunci.every((k) => Array.isArray(k) && k.every((x) => teksPendek(x, 500))))
+      return { ok: false, galat: 'Kunci isian tidak sah.' }
+    kunci = d.kunci
+  } else {
+    if (!Array.isArray(d.opsi) || d.opsi.length < 2 || d.opsi.length > 5) return { ok: false, galat: 'Opsi harus 2 sampai 5.' }
+    const gambarLama = new Map(lama.opsi.map((o) => [o.id, o.gambar]))
+    for (const o of d.opsi) {
+      if (typeof o?.id !== 'string' || !/^[A-Za-z0-9_-]{1,20}$/.test(o.id) || !teksPendek(o.teks, 5000)) return { ok: false, galat: 'Opsi tidak sah.' }
+      const g = gambarLama.get(o.id)
+      opsi.push(g ? { id: o.id, teks: o.teks, gambar: g } : { id: o.id, teks: o.teks })
+    }
+    const ids = new Set(opsi.map((o) => o.id))
+    if (ids.size !== opsi.length) return { ok: false, galat: 'Id opsi ganda.' }
+    if (!Array.isArray(d.kunci) || !d.kunci.every((k) => typeof k === 'string' && ids.has(k)) || new Set(d.kunci).size !== d.kunci.length)
+      return { ok: false, galat: 'Kunci tidak cocok dengan opsi.' }
+    if (tipe === 'pilihan_ganda' && d.kunci.length > 1) return { ok: false, galat: 'Pilihan ganda hanya boleh punya satu kunci.' }
+    kunci = d.kunci
+  }
+  const punya = punyaKunci({ tipe, pertanyaan: d.pertanyaan, opsi, kunci })
+  const { error } = await db()
+    .from('questions')
+    .update({
+      tipe,
+      konteks: d.konteks?.trim() ? d.konteks : null,
+      pertanyaan: d.pertanyaan,
+      opsi,
+      kunci,
+      pembahasan: d.pembahasan?.trim() ? d.pembahasan : null,
+      acak_opsi: d.acak_opsi,
+      punya_kunci: punya,
+    })
+    .eq('id', id)
+  if (error) return { ok: false, galat: 'Belum tersimpan.' }
+  await sentuhBank(lama.bank_id)
+  return { ok: true, punya_kunci: punya }
+}
+
+export type StatusGambar = { ok: true; gambar: string[]; gambar_hilang: string[]; opsi: Opsi[] } | { ok: false; galat: string }
+
+/** Pasang gambar yang sudah diunggah. `ganti` = path gambar yang belum ada, untuk diganti dengan file ini. */
+export async function tambahGambar(questionId: string, path: string, ganti?: string): Promise<StatusGambar> {
+  await aksiUntuk('admin')
+  const q = await ambilSoal(questionId)
+  if (!q) return { ok: false, galat: 'Soal tidak ditemukan.' }
+  if (!POLA_PATH_GAMBAR.test(path) || !path.startsWith(`${q.bank_id}/`)) return { ok: false, galat: 'Path gambar tidak sah.' }
+  const { data: ada } = await db().storage.from('gambar').exists(path)
+  if (!ada) return { ok: false, galat: 'Gambar belum terunggah. Coba lagi.' }
+
+  let { gambar, gambar_hilang, opsi } = q
+  if (ganti && gambar_hilang.includes(ganti)) {
+    gambar = gambar.map((g) => (g === ganti ? path : g))
+    opsi = opsi.map((o) => (o.gambar === ganti ? { ...o, gambar: path } : o))
+    gambar_hilang = gambar_hilang.filter((g) => g !== ganti)
+  } else {
+    gambar = [...gambar, path]
+  }
+  pasti(await db().from('questions').update({ gambar, gambar_hilang, opsi }).eq('id', q.id))
+  await sentuhBank(q.bank_id)
+  return { ok: true, gambar, gambar_hilang, opsi }
+}
+
+export async function hapusGambar(questionId: string, ref: string): Promise<StatusGambar> {
+  await aksiUntuk('admin')
+  const q = await ambilSoal(questionId)
+  if (!q) return { ok: false, galat: 'Soal tidak ditemukan.' }
+  const gambar = q.gambar.filter((g) => g !== ref)
+  const gambar_hilang = q.gambar_hilang.filter((g) => g !== ref)
+  const opsi = q.opsi.map((o) => (o.gambar === ref ? { id: o.id, teks: o.teks } : o))
+  pasti(await db().from('questions').update({ gambar, gambar_hilang, opsi }).eq('id', q.id))
+  if (!q.gambar_hilang.includes(ref) && ref.startsWith(`${q.bank_id}/`)) await db().storage.from('gambar').remove([ref])
+  await sentuhBank(q.bank_id)
+  return { ok: true, gambar, gambar_hilang, opsi }
+}
+
+export type StatusPengaturan = { ok?: boolean; galat?: string }
+
+export async function simpanPengaturan(bankId: string, _: StatusPengaturan, form: FormData): Promise<StatusPengaturan> {
+  await aksiUntuk('admin')
+  const judul = String(form.get('judul') ?? '').trim()
+  const mapel = String(form.get('mapel') ?? '').trim()
+  const jumlah = Number(form.get('jumlah_soal_per_tes'))
+  const durasi = Number(form.get('durasi_menit'))
+  if (!judul || judul.length > 120) return { galat: 'Judul wajib diisi, maksimal 120 karakter.' }
+  if (mapel.length > 80) return { galat: 'Mapel maksimal 80 karakter.' }
+  if (!Number.isInteger(jumlah) || jumlah < 1 || jumlah > 500) return { galat: 'Jumlah soal per tes harus 1 sampai 500.' }
+  if (!Number.isInteger(durasi) || durasi < 1 || durasi > 600) return { galat: 'Durasi harus 1 sampai 600 menit.' }
+  const { error } = await db()
+    .from('banks')
+    .update({ judul, mapel, jumlah_soal_per_tes: jumlah, durasi_menit: durasi, updated_at: new Date().toISOString() })
+    .eq('id', bankId)
+  if (error) return { galat: 'Pengaturan belum tersimpan. Coba lagi.' }
+  revalidatePath(`/admin/bank/${bankId}`)
+  return { ok: true }
+}
+
+export async function ubahStatus(bankId: string, status: 'siap' | 'draf'): Promise<{ galat?: string }> {
+  await aksiUntuk('admin')
+  if (status === 'siap') {
+    const { count: total } = await db().from('questions').select('id', { count: 'exact', head: true }).eq('bank_id', bankId)
+    const { count: kurang } = await db()
+      .from('questions')
+      .select('id', { count: 'exact', head: true })
+      .eq('bank_id', bankId)
+      .eq('punya_kunci', false)
+    if (!total) return { galat: 'Bank ini belum punya soal.' }
+    if (kurang) return { galat: `Masih ada ${kurang} soal tanpa kunci. Lengkapi dulu kuncinya.` }
+  }
+  const { error } = await db().from('banks').update({ status, updated_at: new Date().toISOString() }).eq('id', bankId)
+  if (error) return { galat: 'Status belum berubah. Coba lagi.' }
+  revalidatePath(`/admin/bank/${bankId}`)
+  return {}
+}
+
+export async function hapusBank(bankId: string) {
+  await aksiUntuk('admin')
+  if (!POLA_UUID.test(bankId)) redirect('/admin')
+  const gudang = db().storage.from('gambar')
+  for (;;) {
+    const { data } = await gudang.list(bankId, { limit: 1000 })
+    if (!data?.length) break
+    pasti(await gudang.remove(data.map((f) => `${bankId}/${f.name}`)))
+    if (data.length < 1000) break
+  }
+  pasti(await db().storage.from('impor').remove([`ekspor/${bankId}.json`, `ekspor/${bankId}.zip`]))
+  pasti(await db().from('banks').delete().eq('id', bankId))
+  revalidatePath('/admin')
+  redirect('/admin')
+}
+
+const HURUF_SANDI = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+export async function aturUlangSandi(userId: string): Promise<{ sandi?: string; galat?: string }> {
+  await aksiUntuk('admin')
+  if (!POLA_UUID.test(userId)) return { galat: 'Akun tidak ditemukan.' }
+  const sandi = Array.from({ length: 10 }, () => HURUF_SANDI[randomInt(HURUF_SANDI.length)]).join('')
+  const { data, error } = await db()
+    .from('users')
+    .update({ password_hash: await bcrypt.hash(sandi, 10) })
+    .eq('id', userId)
+    .eq('role', 'peserta')
+    .select('id')
+  if (error || !data?.length) return { galat: 'Kata sandi belum diatur ulang. Coba lagi.' }
+  return { sandi }
+}
+
+export async function hapusPeserta(userId: string): Promise<{ galat?: string }> {
+  await aksiUntuk('admin')
+  if (!POLA_UUID.test(userId)) return { galat: 'Akun tidak ditemukan.' }
+  const { error } = await db().from('users').delete().eq('id', userId).eq('role', 'peserta')
+  if (error) return { galat: 'Akun belum terhapus. Coba lagi.' }
+  revalidatePath('/admin/peserta')
+  return {}
+}

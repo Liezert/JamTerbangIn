@@ -1,0 +1,111 @@
+'use server'
+import { redirect } from 'next/navigation'
+import { db, pasti } from './db'
+import {
+  kumpulkanPercobaan,
+  percobaanMilik,
+  POLA_UUID,
+  riwayatTerakhir,
+  selesaikanKedaluwarsa,
+  soalBank,
+  type Bank,
+} from './percobaan'
+import { aksiUntuk } from './sesi'
+import { jawabanSah, type Soal } from './soal'
+import { acak, undiSoal } from './undian'
+
+const TENGGANG_MS = 10_000
+
+async function percobaanAktif(userId: string, bankId: string) {
+  return pasti(
+    await db().from('attempts').select('id').eq('user_id', userId).eq('bank_id', bankId).is('selesai_at', null).maybeSingle<{ id: string }>(),
+  )
+}
+
+export type StatusMulai = { galat?: string }
+
+/** Mulai percobaan baru, atau lanjutkan percobaan yang masih aktif di bank ini. */
+export async function mulaiTes(_: StatusMulai, form: FormData): Promise<StatusMulai> {
+  const s = await aksiUntuk('peserta')
+  const bankId = String(form.get('bankId') ?? '')
+  if (!POLA_UUID.test(bankId)) return { galat: 'Bank soal tidak ditemukan.' }
+  await selesaikanKedaluwarsa(s.id)
+
+  const aktif = await percobaanAktif(s.id, bankId)
+  if (aktif) redirect(`/tes/${aktif.id}`)
+
+  const bank = pasti(await db().from('banks').select('*').eq('id', bankId).maybeSingle<Bank>())
+  if (!bank || bank.status !== 'siap') return { galat: 'Bank soal ini belum siap dikerjakan. Pilih ujian lain di Beranda.' }
+  const soal = (await soalBank(bankId)).filter((q) => q.punya_kunci)
+  if (!soal.length) return { galat: 'Bank soal ini belum punya soal berkunci. Hubungi admin.' }
+
+  const urutan = undiSoal(
+    soal.map((q) => q.id),
+    await riwayatTerakhir(s.id, bankId),
+    bank.jumlah_soal_per_tes,
+  )
+  const peta = new Map<string, Soal>(soal.map((q) => [q.id, q]))
+  const urutanOpsi: Record<string, string[]> = {}
+  for (const id of urutan) {
+    const q = peta.get(id)!
+    if (q.tipe === 'isian') continue
+    const ids = q.opsi.map((o) => o.id)
+    urutanOpsi[id] = q.acak_opsi ? acak(ids) : ids
+  }
+  const { count } = await db()
+    .from('attempts')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', s.id)
+    .eq('bank_id', bankId)
+  const mulai = Date.now()
+  const { data, error } = await db()
+    .from('attempts')
+    .insert({
+      user_id: s.id,
+      bank_id: bankId,
+      nomor_percobaan: (count ?? 0) + 1,
+      mulai_at: new Date(mulai).toISOString(),
+      batas_at: new Date(mulai + bank.durasi_menit * 60_000).toISOString(),
+      urutan_soal: urutan,
+      urutan_opsi: urutanOpsi,
+    })
+    .select('id')
+    .single<{ id: string }>()
+  if (error?.code === '23505') {
+    // Tombol ditekan dua kali: percobaan sudah dibuat oleh permintaan lain.
+    const lain = await percobaanAktif(s.id, bankId)
+    if (lain) redirect(`/tes/${lain.id}`)
+  }
+  if (error || !data) return { galat: 'Tes belum bisa dimulai karena gangguan server. Coba lagi.' }
+  redirect(`/tes/${data.id}`)
+}
+
+export type StatusSimpan = { ok: true } | { ok: false; galat: string; selesai?: boolean }
+
+export async function simpanJawaban(attemptId: string, questionId: string, jawaban: unknown, ragu: boolean): Promise<StatusSimpan> {
+  const s = await aksiUntuk('peserta')
+  const a = await percobaanMilik(attemptId, s.id)
+  if (!a) return { ok: false, galat: 'Percobaan tidak ditemukan.' }
+  if (a.selesai_at) return { ok: false, galat: 'Percobaan sudah dikumpulkan.', selesai: true }
+  if (Date.now() > Date.parse(a.batas_at) + TENGGANG_MS) {
+    await kumpulkanPercobaan(a)
+    return { ok: false, galat: 'Waktu habis. Jawaban sudah dikumpulkan.', selesai: true }
+  }
+  if (!a.urutan_soal.includes(questionId)) return { ok: false, galat: 'Soal ini tidak ada di percobaanmu.' }
+  const q = pasti(
+    await db().from('questions').select('tipe,pertanyaan,opsi').eq('id', questionId).maybeSingle<Pick<Soal, 'tipe' | 'pertanyaan' | 'opsi'>>(),
+  )
+  if (!q || !jawabanSah(q, jawaban)) return { ok: false, galat: 'Bentuk jawaban tidak sesuai soal.' }
+  const { error } = await db()
+    .from('answers')
+    .upsert({ attempt_id: a.id, question_id: questionId, jawaban, ragu: ragu === true }, { onConflict: 'attempt_id,question_id' })
+  return error ? { ok: false, galat: 'Belum tersimpan.' } : { ok: true }
+}
+
+export async function kumpulkan(attemptId: string) {
+  const s = await aksiUntuk('peserta')
+  const a = await percobaanMilik(attemptId, s.id)
+  if (!a) redirect('/beranda')
+  if (!a.selesai_at) await kumpulkanPercobaan(a)
+  redirect(`/hasil/${a.id}`)
+}

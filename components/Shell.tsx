@@ -1,0 +1,97 @@
+'use client'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import type { ReactNode } from 'react'
+import { keluar } from '@/lib/aksi-akun'
+import type { Peran } from '@/lib/peran'
+import { Ikon, type NamaIkon } from './Ikon'
+
+type Nav = { href: string; label: string; ikon: NamaIkon; aktif: (p: string) => boolean }
+
+const NAV: Record<Peran, Nav[]> = {
+  peserta: [
+    { href: '/beranda', label: 'Beranda', ikon: 'beranda', aktif: (p) => p === '/beranda' },
+    { href: '/riwayat', label: 'Riwayat', ikon: 'riwayat', aktif: (p) => p.startsWith('/riwayat') || p.startsWith('/hasil') },
+  ],
+  admin: [
+    { href: '/admin', label: 'Bank soal', ikon: 'buku', aktif: (p) => p === '/admin' || p.startsWith('/admin/bank') || p === '/panduan-format' },
+    { href: '/admin/peserta', label: 'Peserta', ikon: 'orang', aktif: (p) => p.startsWith('/admin/peserta') },
+  ],
+}
+
+export const Wordmark = () => (
+  <span className="wordmark">
+    JamTerbang<span>In</span>
+  </span>
+)
+
+function TombolKeluar({ penuh }: { penuh?: boolean }) {
+  return (
+    <form action={keluar}>
+      {penuh ? (
+        <button type="submit" className="btn btn-sekunder btn-penuh">
+          <Ikon n="keluar" /> Keluar
+        </button>
+      ) : (
+        <button type="submit" className="btn btn-ikon" aria-label="Keluar" title="Keluar">
+          <Ikon n="keluar" />
+        </button>
+      )}
+    </form>
+  )
+}
+
+export function Shell({ peran, username, children }: { peran: Peran; username: string; children: ReactNode }) {
+  const path = usePathname()
+  const nav = NAV[peran]
+  const sebutan = peran === 'admin' ? 'Pengelola soal' : 'Peserta'
+  const avatar = <span className="avatar">{username[0]}</span>
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <Link href={nav[0].href} aria-label="JamTerbangIn, ke halaman awal" style={{ textDecoration: 'none' }}>
+          <Wordmark />
+        </Link>
+        <nav aria-label="Navigasi utama" style={{ display: 'contents' }}>
+          {nav.map((n) => (
+            <Link key={n.href} href={n.href} className="nav-item" aria-current={n.aktif(path) ? 'page' : undefined}>
+              <Ikon n={n.ikon} /> {n.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="akun">
+          {avatar}
+          <div className="akun-nama">
+            <b>{username}</b>
+            <span>{sebutan}</span>
+          </div>
+          <TombolKeluar />
+        </div>
+      </aside>
+
+      <header className="mobile-atas">
+        <Wordmark />
+        <details className="menu-akun">
+          <summary aria-label="Menu akun">{avatar}</summary>
+          <div className="popover">
+            <div className="akun-nama">
+              <b>{username}</b>
+              <span>{sebutan}</span>
+            </div>
+            <TombolKeluar penuh />
+          </div>
+        </details>
+      </header>
+
+      <main className="konten">{children}</main>
+
+      <nav className="tabbar" aria-label="Navigasi utama">
+        {nav.map((n) => (
+          <Link key={n.href} href={n.href} className="tab" aria-current={n.aktif(path) ? 'page' : undefined}>
+            <Ikon n={n.ikon} /> {n.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  )
+}

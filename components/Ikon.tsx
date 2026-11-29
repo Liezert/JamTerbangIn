@@ -1,0 +1,85 @@
+import type { ReactNode } from 'react'
+
+const JALUR = {
+  beranda: <path d="M2.917 8.75 10 2.917l7.083 5.833v7.917a.417.417 0 0 1-.416.416H12.5v-5H7.5v5H3.333a.417.417 0 0 1-.416-.416z" />,
+  riwayat: <path d="M4.167 16.667v-7.5M10 16.667v-12.5M15.833 16.667v-5" />,
+  keluar: (
+    <>
+      <path d="M11.667 3.75h3.75a.833.833 0 0 1 .833.833v10.834a.833.833 0 0 1-.833.833h-3.75" />
+      <path d="M8.333 13.333 5 10l3.333-3.333M5 10h7.5" />
+    </>
+  ),
+  buku: (
+    <>
+      <path d="M5 3.5h9.5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" />
+      <path d="M7.5 3.5v14" />
+    </>
+  ),
+  orang: (
+    <>
+      <circle cx="8" cy="7" r="3" />
+      <path d="M2.5 16.5c.6-2.6 2.8-4 5.5-4s4.9 1.4 5.5 4M13 4.3a3 3 0 0 1 0 5.4M15 12.8c1.3.6 2.2 1.9 2.5 3.7" />
+    </>
+  ),
+  unggah: <path d="M10 13V3.5M6 7l4-3.5L14 7M3.5 13v2.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V13" />,
+  unduh: <path d="M10 3.5V13M6 9.5l4 3.5 4-3.5M3.5 13v2.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V13" />,
+  berkas: <path d="M11.5 2.5h-6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-10zM11.5 2.5v4h4" />,
+  cari: <path d="M14.5 9a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0ZM13 13l4 4" />,
+  jam: <path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM10 6v4l2.5 2" />,
+  mata: (
+    <>
+      <path d="M1.7 10s3-5.8 8.3-5.8 8.3 5.8 8.3 5.8-3 5.8-8.3 5.8S1.7 10 1.7 10Z" />
+      <circle cx="10" cy="10" r="2.5" />
+    </>
+  ),
+  mataTutup: (
+    <path d="M3 3l14 14M8.2 4.4a8.6 8.6 0 0 1 1.8-.2c5.3 0 8.3 5.8 8.3 5.8a14 14 0 0 1-2.3 3M5.3 5.9C3 7.5 1.7 10 1.7 10s3 5.8 8.3 5.8a8 8 0 0 0 4-1M8.2 8.3a2.5 2.5 0 0 0 3.5 3.5" />
+  ),
+  bendera: <path d="M4.5 17.5v-14h10l-2 3.5 2 3.5h-10" />,
+  tutup: <path d="M5 5l10 10M15 5 5 15" />,
+  kiri: <path d="M12.5 4.5 7 10l5.5 5.5" />,
+  kanan: <path d="M7.5 4.5 13 10l-5.5 5.5" />,
+  atas: <path d="M5 12.5 10 7.5l5 5" />,
+  bawah: <path d="M5 7.5 10 12.5l5-5" />,
+  grid: (
+    <>
+      <rect x="3.5" y="3.5" width="5" height="5" rx="1" />
+      <rect x="11.5" y="3.5" width="5" height="5" rx="1" />
+      <rect x="3.5" y="11.5" width="5" height="5" rx="1" />
+      <rect x="11.5" y="11.5" width="5" height="5" rx="1" />
+    </>
+  ),
+  sampah: <path d="M3.5 5.5h13M8 5.5v-2h4v2M5.5 5.5l.8 11a1 1 0 0 0 1 1h5.4a1 1 0 0 0 1-1l.8-11" />,
+  tambah: <path d="M10 4v12M4 10h12" />,
+  centang: <path d="m4 10.5 4 4 8-9" />,
+  info: <path d="M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM10 9v5M10 6.2v.1" />,
+  awas: <path d="M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM10 6v5M10 13.8v.1" />,
+  gambar: (
+    <>
+      <rect x="2.5" y="3.5" width="15" height="13" rx="1.5" />
+      <circle cx="7" cy="8" r="1.5" />
+      <path d="m17.5 13-4-4-8 7.5" />
+    </>
+  ),
+} satisfies Record<string, ReactNode>
+
+export type NamaIkon = keyof typeof JALUR
+
+export function Ikon({ n, ukuran = 20 }: { n: NamaIkon; ukuran?: number }) {
+  return (
+    <svg
+      width={ukuran}
+      height={ukuran}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {JALUR[n]}
+    </svg>
+  )
+}
