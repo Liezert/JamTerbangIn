@@ -11,7 +11,7 @@ import {
   soalBank,
   type Bank,
 } from './percobaan'
-import { alasanSah, pesanGalatLaporan } from './laporan'
+import { alasanSah, pesanGalatLaporan, rapikanSaran } from './laporan'
 import { aksiUntuk } from './sesi'
 import { jawabanSah, type Jawaban, type Soal } from './soal'
 import { acak, undiSoal } from './undian'
@@ -120,18 +120,36 @@ export async function progresTes(attemptId: string): Promise<Progres> {
   return { selesai: false, kini: Date.now(), jawaban: Object.fromEntries(baris.map((j) => [j.question_id, { jawaban: j.jawaban, ragu: j.ragu }])) }
 }
 
-/** Laporkan soal yang dianggap keliru dari halaman review. Laporan terbuka yang sama diperbarui, tidak digandakan. */
-export async function laporkanSoal(attemptId: string, questionId: string, alasan: string, catatan: string): Promise<{ ok?: true; galat?: string }> {
+/**
+ * Laporkan soal yang dianggap keliru dari halaman review, boleh dengan saran jawaban yang benar.
+ * Laporan terbuka yang sama diperbarui, tidak digandakan.
+ */
+export async function laporkanSoal(
+  attemptId: string,
+  questionId: string,
+  alasan: string,
+  catatan: string,
+  saranMentah: unknown = null,
+): Promise<{ ok?: true; galat?: string }> {
   const s = await aksiUntuk('peserta')
   if (!alasanSah(alasan)) return { galat: 'Pilih alasan laporan.' }
   const teks = String(catatan ?? '').trim().slice(0, 500) || null
   const a = await percobaanMilik(attemptId, s.id)
   if (!a?.selesai_at || !a.urutan_soal.includes(questionId)) return { galat: 'Soal ini tidak ada di try out yang sudah kamu kumpulkan.' }
+  const q = pasti(
+    await db().from('questions').select('tipe,pertanyaan,opsi').eq('id', questionId).maybeSingle<Pick<Soal, 'tipe' | 'pertanyaan' | 'opsi'>>(),
+  )
+  if (!q) return { galat: 'Soal ini sudah dihapus admin.' }
+  const saran = rapikanSaran(q, saranMentah)
   const ada = await db().from('laporan').select('id').eq('user_id', s.id).eq('question_id', questionId).eq('status', 'baru').maybeSingle<{ id: string }>()
   if (ada.error) return { galat: pesanGalatLaporan(ada.error) }
-  const { error } = ada.data
-    ? await db().from('laporan').update({ alasan, catatan: teks, attempt_id: a.id }).eq('id', ada.data.id)
-    : await db().from('laporan').insert({ question_id: questionId, user_id: s.id, attempt_id: a.id, alasan, catatan: teks })
+  const simpan = (isi: Record<string, unknown>) =>
+    ada.data
+      ? db().from('laporan').update(isi).eq('id', ada.data.id)
+      : db().from('laporan').insert({ question_id: questionId, user_id: s.id, ...isi })
+  let { error } = await simpan({ alasan, catatan: teks, attempt_id: a.id, saran })
+  // Kolom saran belum ada (migrasi 20261130010000 belum dijalankan): kirim laporan tanpa saran.
+  if (error?.code === 'PGRST204') ({ error } = await simpan({ alasan, catatan: teks, attempt_id: a.id }))
   return error ? { galat: pesanGalatLaporan(error) } : { ok: true }
 }
 

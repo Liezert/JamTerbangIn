@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react'
-import { hapusBank, hapusGambar, siapkanUnggah, simpanPengaturan, simpanSoal, tambahGambar, ubahStatus } from '@/lib/aksi-admin'
+import { hapusBank, hapusGambar, hapusSoal, siapkanUnggah, simpanPengaturan, simpanSoal, tambahGambar, ubahStatus } from '@/lib/aksi-admin'
 import { duaDigit } from '@/lib/format'
 import { adaRumus } from '@/lib/rumus'
 import type { Bank } from '@/lib/percobaan'
@@ -71,6 +71,9 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
   const fileGambar = useRef<HTMLInputElement>(null)
   const gantiRef = useRef<string | undefined>(undefined)
   const dialogHapus = useRef<HTMLDialogElement>(null)
+  const dialogHapusSoal = useRef<HTMLDialogElement>(null)
+  const terhapus = useRef(new Set<string>())
+  const [galatHapusSoal, setGalatHapusSoal] = useState('')
 
   const tanpaKunci = daftar.filter((q) => !punyaKunci(q)).length
   const kata = cari.trim().toLowerCase()
@@ -79,9 +82,11 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
   )
   const q = daftar.find((x) => x.id === pilihId)
   const posisi = tampil.findIndex((x) => x.id === pilihId)
+  // Nomor soal mengikuti posisi di bank, jadi tetap urut setelah ada soal yang dihapus.
+  const nomor = new Map(daftar.map((x, i) => [x.id, i + 1]))
 
   async function kirim(id: string): Promise<void> {
-    if (jalan.current.has(id)) return
+    if (jalan.current.has(id) || terhapus.current.has(id)) return
     const data = antre.current.get(id)
     if (!data) return
     antre.current.delete(id)
@@ -98,6 +103,7 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
       setSimpan((s) => ({ ...s, [id]: 'tersimpan' }))
       return
     }
+    if (terhapus.current.has(id)) return
     if (!antre.current.has(id)) antre.current.set(id, data)
     setSimpan((s) => ({ ...s, [id]: 'gagal' }))
     setTimeout(() => kirim(id), 3000)
@@ -201,6 +207,27 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
     } catch (e) {
       setGalatGambar(pesanDari(e, 'Gambar belum terhapus. Coba lagi.'))
     }
+  }
+
+  function hapusSoalIni() {
+    if (!q) return
+    const id = q.id
+    mulai(async () => {
+      setGalatHapusSoal('')
+      const h = await hapusSoal(id).catch(() => ({ ok: false, galat: 'Soal belum terhapus karena koneksi terputus. Coba lagi.' }))
+      if (!h.ok) return setGalatHapusSoal(h.galat ?? 'Soal belum terhapus. Coba lagi.')
+      // Hentikan simpan otomatis untuk soal yang sudah tidak ada.
+      terhapus.current.add(id)
+      clearTimeout(tunda.current.get(id))
+      tunda.current.delete(id)
+      antre.current.delete(id)
+      const i = daftar.findIndex((x) => x.id === id)
+      const sisa = daftar.filter((x) => x.id !== id)
+      setDaftar(sisa)
+      setPilihId((sisa[i] ?? sisa[i - 1])?.id)
+      dialogHapusSoal.current?.close()
+      router.refresh()
+    })
   }
 
   function gantiStatus(status: 'siap' | 'draf') {
@@ -322,6 +349,33 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
         </form>
       )}
 
+      <dialog ref={dialogHapusSoal} className="dialog" aria-labelledby="judul-hapus-soal" onClose={() => setGalatHapusSoal('')}>
+        {q && (
+          <>
+            <h2 id="judul-hapus-soal">
+              Hapus soal {duaDigit(nomor.get(q.id)!)} ({q.kode})?
+            </h2>
+            <p>
+              Soal ini dihapus dari bank beserta gambarnya. Nilai try out yang sudah dikumpulkan tidak berubah, tetapi soal ini tidak tampil lagi di
+              review peserta, dan laporan untuk soal ini ikut terhapus. Tindakan ini tidak bisa dibatalkan.
+            </p>
+            {galatHapusSoal && (
+              <p className="galat-teks" role="alert">
+                {galatHapusSoal}
+              </p>
+            )}
+            <div className="dialog-aksi">
+              <button type="button" className="btn btn-sekunder" autoFocus onClick={() => dialogHapusSoal.current?.close()} disabled={sibuk}>
+                Batal
+              </button>
+              <button type="button" className="btn btn-bahaya" onClick={hapusSoalIni} disabled={sibuk}>
+                {sibuk ? 'Menghapus…' : 'Hapus soal'}
+              </button>
+            </div>
+          </>
+        )}
+      </dialog>
+
       <dialog ref={dialogHapus} className="dialog" aria-labelledby="judul-hapus-bank">
         <h2 id="judul-hapus-bank">Hapus {bank.judul}?</h2>
         <p>Bank soal, semua soal, gambar, dan riwayat percobaan peserta di bank ini ikut terhapus. Tindakan ini tidak bisa dibatalkan.</p>
@@ -362,7 +416,7 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
               {tampil.map((x) => (
                 <li key={x.id}>
                   <button type="button" className="item-soal" aria-current={x.id === pilihId} onClick={() => pilih(x.id)}>
-                    <span className="no mono">{duaDigit(x.urutan)}</span>
+                    <span className="no mono">{duaDigit(nomor.get(x.id)!)}</span>
                     <span style={{ minWidth: 0 }}>
                       <span className="ringkas">{x.pertanyaan || 'Pertanyaan kosong'}</span>
                       <span className="tanda">
@@ -392,7 +446,7 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
             <section className="kartu form-soal" aria-labelledby="judul-form-soal">
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <h2 id="judul-form-soal">
-                  Soal {duaDigit(q.urutan)} <span className="kecil redup mono">{q.kode}</span>
+                  Soal {duaDigit(nomor.get(q.id)!)} <span className="kecil redup mono">{q.kode}</span>
                 </h2>
                 <label className="sr-only" htmlFor="tipe-soal">
                   Tipe soal
@@ -404,6 +458,9 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
                     </option>
                   ))}
                 </select>
+                <button type="button" className="btn btn-teks-bahaya" onClick={() => dialogHapusSoal.current?.showModal()}>
+                  <Ikon n="sampah" /> Hapus soal
+                </button>
               </div>
 
               <div>
@@ -453,7 +510,7 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
                               {q.gambar.includes(ref) ? 'Belum ada' : 'Gambar opsi belum ada'}: {ref}
                             </div>
                           ) : (
-                            <img src={urlDasar + ref} alt={`Gambar soal ${duaDigit(q.urutan)}`} />
+                            <img src={urlDasar + ref} alt={`Gambar soal ${duaDigit(nomor.get(q.id)!)}`} />
                           )}
                           <figcaption>
                             {hilang && (

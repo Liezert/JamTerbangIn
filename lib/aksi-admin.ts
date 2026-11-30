@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db, pasti } from './db'
 import { bacaBerkas } from './format-bank'
+import { kunciDariSaran, rapikanSaran } from './laporan'
 import { POLA_UUID } from './percobaan'
 import { aksiUntuk } from './sesi'
 import { hitungKosong, punyaKunci, type Opsi, type Soal, type Tipe } from './soal'
@@ -288,4 +289,50 @@ export async function ubahStatusLaporan(id: string, status: 'baru' | 'selesai') 
   // Membuka lagi bisa bentrok dengan laporan baru dari peserta yang sama untuk soal yang sama (indeks unik).
   if (error && error.code !== '23505') throw new Error(`Database: ${error.message}`)
   revalidatePath('/admin', 'layout')
+}
+
+/**
+ * Terapkan saran jawaban dari laporan ke kunci soal, lalu tandai laporan selesai.
+ * Pilihan ganda/kotak centang: kunci diganti saran. Isian: saran ditambahkan ke jawaban yang diterima.
+ * Nilai percobaan yang sudah dikumpulkan tidak berubah; kunci baru berlaku untuk try out berikutnya.
+ */
+export async function terapkanSaran(id: string) {
+  await aksiUntuk('admin')
+  if (!POLA_UUID.test(id)) return
+  const l = pasti(await db().from('laporan').select('id,question_id,saran').eq('id', id).maybeSingle<{ id: string; question_id: string; saran: unknown }>())
+  if (!l) return
+  const q = pasti(
+    await db()
+      .from('questions')
+      .select('id,bank_id,tipe,pertanyaan,opsi,kunci')
+      .eq('id', l.question_id)
+      .maybeSingle<Pick<Soal, 'id' | 'bank_id' | 'tipe' | 'pertanyaan' | 'opsi' | 'kunci'>>(),
+  )
+  const saran = q && rapikanSaran(q, l.saran)
+  if (!q || !saran) throw new Error('Saran ini tidak lagi cocok dengan soalnya. Perbaiki lewat editor.')
+  const kunci = kunciDariSaran(q, saran)
+  pasti(await db().from('questions').update({ kunci, punya_kunci: punyaKunci({ ...q, kunci }) }).eq('id', q.id))
+  await sentuhBank(q.bank_id)
+  pasti(await db().from('laporan').update({ status: 'selesai', selesai_at: new Date().toISOString() }).eq('id', l.id))
+  revalidatePath('/admin', 'layout')
+}
+
+/**
+ * Hapus satu soal dari bank, beserta gambarnya di Storage. Jawaban peserta dan laporan untuk soal ini ikut terhapus
+ * (cascade), jadi soal ini tidak tampil lagi di review; nilai yang sudah tersimpan di percobaan tidak berubah.
+ */
+export async function hapusSoal(questionId: string): Promise<{ ok: boolean; galat?: string }> {
+  await aksiUntuk('admin')
+  const q = await ambilSoal(questionId)
+  if (!q) return { ok: false, galat: 'Soal tidak ditemukan. Mungkin sudah dihapus.' }
+  const { error } = await db().from('questions').delete().eq('id', q.id)
+  if (error) return { ok: false, galat: 'Soal belum terhapus. Coba lagi.' }
+  // Hanya berkas milik bank ini yang benar-benar sudah diunggah; path "belum ada" tidak punya berkas.
+  const berkas = [...q.gambar, ...q.opsi.flatMap((o) => (o.gambar ? [o.gambar] : []))].filter(
+    (ref) => !q.gambar_hilang.includes(ref) && ref.startsWith(`${q.bank_id}/`),
+  )
+  if (berkas.length) await db().storage.from('gambar').remove([...new Set(berkas)])
+  await sentuhBank(q.bank_id)
+  revalidatePath('/admin')
+  return { ok: true }
 }

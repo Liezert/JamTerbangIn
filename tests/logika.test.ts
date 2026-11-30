@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cekPeran, halamanAwal, type Sesi } from '../lib/peran'
 import { dihitung, pangkat, susunPeringkat, targetNaik, type PercobaanSelesai } from '../lib/peringkat'
+import { kunciDariSaran, rapikanSaran } from '../lib/laporan'
 import { pecahRumus } from '../lib/rumus'
 import { hitungNilai, jawabanSah, nilaiJawaban, punyaKunci, soalPublik, type Hasil, type Soal } from '../lib/soal'
 import { undiSoal } from '../lib/undian'
@@ -261,5 +262,30 @@ describe('peringkat', () => {
     expect(pangkat(5)).toEqual({ nama: 'Kopilot', berikut: { nama: 'Kapten', kurang: 10 } })
     expect(pangkat(29)).toEqual({ nama: 'Kapten', berikut: { nama: 'Kapten Senior', kurang: 1 } })
     expect(pangkat(31)).toEqual({ nama: 'Kapten Senior', berikut: null })
+  })
+})
+
+describe('saran jawaban dari laporan', () => {
+  const pgSaran = { tipe: 'pilihan_ganda' as const, pertanyaan: 'P?', opsi, kunci: ['b'] }
+  const kcSaran = { tipe: 'kotak_centang' as const, pertanyaan: 'P?', opsi, kunci: ['a', 'c'] }
+  const isianSaran = { tipe: 'isian' as const, pertanyaan: 'Ibu kota ___ dan ___.', opsi: [], kunci: [['Bandung'], ['Surabaya']] }
+
+  it('hanya menerima saran yang sesuai soal', () => {
+    expect(rapikanSaran(pgSaran, ['c'])).toEqual(['c'])
+    expect(rapikanSaran(pgSaran, ['a', 'c'])).toBeNull()
+    expect(rapikanSaran(pgSaran, ['z'])).toBeNull()
+    expect(rapikanSaran(pgSaran, 'c')).toBeNull()
+    expect(rapikanSaran(kcSaran, ['a', 'a', 'z', 'd'])).toEqual(['a', 'd'])
+    expect(rapikanSaran(kcSaran, [])).toBeNull()
+    expect(rapikanSaran(isianSaran, [' Bogor ', ''])).toEqual(['Bogor', ''])
+    expect(rapikanSaran(isianSaran, ['Bogor'])).toBeNull()
+    expect(rapikanSaran(isianSaran, ['', ' '])).toBeNull()
+  })
+
+  it('menerapkan saran: pilihan mengganti kunci, isian menambah jawaban yang diterima', () => {
+    expect(kunciDariSaran(pgSaran, ['c'])).toEqual(['c'])
+    expect(kunciDariSaran(kcSaran, ['a', 'd'])).toEqual(['a', 'd'])
+    expect(kunciDariSaran(isianSaran, ['Bogor', ''])).toEqual([['Bandung', 'Bogor'], ['Surabaya']])
+    expect(kunciDariSaran(isianSaran, ['bandung', 'Malang'])).toEqual([['Bandung'], ['Surabaya', 'Malang']])
   })
 })

@@ -62,7 +62,15 @@ export function Pembahasan({
   function kirimLaporan(form: FormData) {
     if (!lapor || !target) return
     mulaiKirim(async () => {
-      const h = await laporkanSoal(lapor.attemptId, target.id, String(form.get('alasan') ?? ''), String(form.get('catatan') ?? '')).catch(() => ({
+      const isi = form.getAll('saran').map(String)
+      const saran = target.tipe === 'isian' ? isi : isi.filter(Boolean)
+      const h = await laporkanSoal(
+        lapor.attemptId,
+        target.id,
+        String(form.get('alasan') ?? ''),
+        String(form.get('catatan') ?? ''),
+        saran.some(Boolean) ? saran : null,
+      ).catch(() => ({
         galat: 'Laporan belum terkirim karena koneksi terputus. Coba lagi.',
       }))
       if (h.galat) return setGalat(h.galat)
@@ -171,6 +179,37 @@ export function Pembahasan({
                     <input type="radio" name="alasan" value={k} required defaultChecked={n === 0} /> {teks}
                   </label>
                 ))}
+              </fieldset>
+              <fieldset className="pilihan-alasan">
+                <legend className="label">
+                  Jawaban yang menurutmu benar <span className="redup">(opsional)</span>
+                </legend>
+                {target.tipe === 'isian' ? (
+                  target.isian.map((_, k) => (
+                    <div key={k}>
+                      <label className="kecil redup" htmlFor={`saran-${k}`} style={{ minHeight: 0 }}>
+                        Bagian ({k + 1})
+                      </label>
+                      <input id={`saran-${k}`} name="saran" className="input" maxLength={100} autoComplete="off" />
+                    </div>
+                  ))
+                ) : (
+                  <>
+                    {target.tipe === 'pilihan_ganda' && (
+                      <label>
+                        <input type="radio" name="saran" value="" defaultChecked /> Tidak tahu
+                      </label>
+                    )}
+                    {target.opsi.map((o) => (
+                      <label key={o.id}>
+                        <input type={target.tipe === 'pilihan_ganda' ? 'radio' : 'checkbox'} name="saran" value={o.id} />
+                        <span style={{ minWidth: 0 }}>
+                          <b>{o.huruf}.</b> <Teks isi={o.teks} as="span" />
+                        </span>
+                      </label>
+                    ))}
+                  </>
+                )}
               </fieldset>
               <div>
                 <label className="label" htmlFor="catatan-lapor">

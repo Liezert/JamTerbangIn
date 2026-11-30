@@ -59,6 +59,20 @@ test('admin mengimpor contoh, melengkapi kunci, lalu menandai Siap', async ({ pa
   await page.locator('.item-soal').first().click()
   await page.getByLabel('Tandai opsi A sebagai kunci').check()
   await expect(page.getByRole('button', { name: 'Tandai siap' })).toBeEnabled()
+
+  // Hapus satu soal (q003, isian): bank tinggal 5 soal, nomor tetap urut, dan tetap terhapus setelah dimuat ulang.
+  await page.getByRole('button', { name: 'Semua 6' }).click()
+  await page.locator('.item-soal', { hasText: 'Satu byte terdiri dari' }).click()
+  await page.getByRole('button', { name: 'Hapus soal' }).click()
+  const hapus = page.getByRole('dialog')
+  await expect(hapus).toContainText('Hapus soal 03 (q003)?')
+  await hapus.getByRole('button', { name: 'Hapus soal' }).click()
+  await expect(page.locator('.item-soal')).toHaveCount(5)
+  await expect(page.getByRole('heading', { level: 2, name: /^Soal 03/ })).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.item-soal')).toHaveCount(5)
+  await expect(page.locator('.item-soal', { hasText: 'Satu byte terdiri dari' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tandai siap' })).toBeEnabled()
   await page.getByRole('button', { name: 'Tandai siap' }).click()
   await expect(page.getByRole('button', { name: 'Kembalikan ke draf' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Siap')
@@ -136,10 +150,23 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   await page.getByRole('button', { name: /^Ragu-ragu 1$/ }).click()
   await expect(page.locator('article')).toHaveCount(1)
 
-  // Laporkan soal yang dianggap keliru dari halaman review.
+  // Laporkan soal yang dianggap keliru dari halaman review, dengan saran jawaban yang berbeda dari kunci.
+  const kunciHuruf = await page.locator('article .opsi.benar .huruf').allInnerTexts()
   await page.locator('article').getByRole('button', { name: 'Laporkan soal' }).click()
   const lapor = page.getByRole('dialog')
   await lapor.getByLabel('Kunci jawaban salah').check()
+  const saranIsian = lapor.locator('input.input[name="saran"]')
+  if (await saranIsian.count()) for (const el of await saranIsian.all()) await el.fill('Bogor')
+  else {
+    const pilihan = lapor.locator('label', { has: page.locator('input[name="saran"]:not([value=""])') })
+    for (let k = 0; k < (await pilihan.count()); k++) {
+      const teks = (await pilihan.nth(k).innerText()).trim()
+      if (!kunciHuruf.some((h) => teks.startsWith(`${h}.`))) {
+        await pilihan.nth(k).locator('input').check()
+        break
+      }
+    }
+  }
   await lapor.getByLabel('Catatan').fill('Laporan uji e2e.')
   await lapor.getByRole('button', { name: 'Kirim laporan' }).click()
   await expect(page.locator('article').getByText('Laporan terkirim ke admin.')).toBeVisible()
@@ -157,16 +184,23 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   await expect(page.getByRole('heading', { name: 'Rekap per ujian' })).toBeVisible()
 })
 
-test('admin melihat laporan soal lalu menandainya selesai', async ({ page }) => {
+test('admin melihat laporan soal lalu menerapkan saran jawaban', async ({ page }) => {
   await masuk(page, admin.u, admin.p)
   await expect(page).toHaveURL(/\/admin$/)
   await page.getByRole('link', { name: /Laporan/ }).first().click()
   const kartu = page.locator('.daftar-laporan li', { hasText: judul })
   await expect(kartu).toContainText('Kunci jawaban salah')
   await expect(kartu).toContainText('Laporan uji e2e.')
+  await expect(kartu).toContainText('Kunci sekarang')
+  await expect(kartu).toContainText('Saran peserta')
   await kartu.getByRole('link', { name: 'Buka di editor' }).click()
   await expect(page).toHaveURL(/\/admin\/bank\/[0-9a-f-]{36}\?soal=[0-9a-f-]{36}$/)
   await page.goBack()
-  await page.locator('.daftar-laporan li', { hasText: judul }).getByRole('button', { name: 'Tandai selesai' }).click()
+  // Terapkan saran: kunci soal diperbarui dan laporan pindah ke Selesai.
+  await page.locator('.daftar-laporan li', { hasText: judul }).getByRole('button', { name: 'Terapkan saran' }).click()
   await expect(page.locator('.daftar-laporan li', { hasText: judul })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Selesai', exact: true }).click()
+  const selesai = page.locator('.daftar-laporan li', { hasText: judul })
+  await expect(selesai).toContainText('sudah sama dengan kunci')
+  await expect(selesai.getByRole('button', { name: 'Buka lagi' })).toBeVisible()
 })

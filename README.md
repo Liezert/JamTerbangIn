@@ -15,6 +15,7 @@ Keputusan yang diambil sendiri selama pembuatan tercatat di [KEPUTUSAN.md](KEPUT
    - **SQL Editor** di dasbor: jalankan setiap berkas di `supabase/migrations/` berurutan menurut nama (tempel seluruh isinya, lalu **Run**):
      1. `20261129000000_init.sql`
      2. `20261130000000_laporan.sql` (tabel laporan soal dari peserta)
+     3. `20261130010000_laporan_saran.sql` (saran jawaban di laporan)
    - **Supabase CLI** (v3):
      ```bash
      npx supabase link --project-ref <ref-proyek>

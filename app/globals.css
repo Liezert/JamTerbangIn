@@ -2244,3 +2244,27 @@ dialog.lembar {
   gap: 12px;
   flex-wrap: wrap;
 }
+.banding-kunci {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+.banding-kunci dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+.banding-kunci dd {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .banding-kunci {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .banding-kunci dd {
+    margin-bottom: 6px;
+  }
+}
