@@ -12,13 +12,15 @@ Keputusan yang diambil sendiri selama pembuatan tercatat di [KEPUTUSAN.md](KEPUT
 
 1. Buat proyek baru di [supabase.com](https://supabase.com) (paket Free cukup).
 2. Jalankan migrasi, pilih salah satu:
-   - **SQL Editor** di dasbor: tempel seluruh isi `supabase/migrations/20261129000000_init.sql`, lalu **Run**.
+   - **SQL Editor** di dasbor: jalankan setiap berkas di `supabase/migrations/` berurutan menurut nama (tempel seluruh isinya, lalu **Run**):
+     1. `20261129000000_init.sql`
+     2. `20261130000000_laporan.sql` (tabel laporan soal dari peserta)
    - **Supabase CLI** (v3):
      ```bash
      npx supabase link --project-ref <ref-proyek>
      npx supabase db push --remote
      ```
-3. Migrasi membuat tabel, dua fungsi SQL, dan dua bucket Storage:
+3. Migrasi membuat tabel (termasuk `laporan`), dua fungsi SQL, dan dua bucket Storage:
    - `impor` (privat): file unggahan mentah dan hasil ekspor.
    - `gambar` (publik): gambar soal.
 

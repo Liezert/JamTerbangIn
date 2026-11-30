@@ -1,0 +1,71 @@
+import { lamaMenit } from './format'
+
+export type PercobaanSelesai = {
+  id: string
+  user_id: string
+  bank_id: string
+  nomor_percobaan: number
+  mulai_at: string
+  selesai_at: string | null
+  nilai: number | null
+  benar: number | null
+  salah: number | null
+  kosong: number | null
+}
+
+/**
+ * Try out dihitung untuk peringkat dan profil hanya jika sudah dikumpulkan dan minimal separuh soalnya dijawab,
+ * supaya peringkat tidak bisa dinaikkan dengan mengumpulkan tes kosong berulang kali.
+ */
+export function dihitung(a: PercobaanSelesai): boolean {
+  if (!a.selesai_at) return false
+  const dijawab = (a.benar ?? 0) + (a.salah ?? 0)
+  const total = dijawab + (a.kosong ?? 0)
+  return total > 0 && dijawab * 2 >= total
+}
+
+export type BarisPeringkat = { user_id: string; username: string; jumlah: number; menit: number; tercapai: string; peringkat: number }
+
+/**
+ * Urut menurut jumlah try out. Jumlah sama berbagi nomor peringkat (1, 1, 3) dan diurutkan menurut siapa yang lebih dulu
+ * mencapai jumlah itu. Peserta tanpa try out yang dihitung tidak ditampilkan.
+ */
+export function susunPeringkat(percobaan: PercobaanSelesai[], akun: { id: string; username: string }[]): BarisPeringkat[] {
+  const nama = new Map(akun.map((u) => [u.id, u.username]))
+  const per = new Map<string, { jumlah: number; menit: number; tercapai: string }>()
+  for (const a of percobaan) {
+    if (!dihitung(a) || !nama.has(a.user_id)) continue
+    const r = per.get(a.user_id) ?? { jumlah: 0, menit: 0, tercapai: '' }
+    r.jumlah++
+    r.menit += lamaMenit(a)
+    if (a.selesai_at! > r.tercapai) r.tercapai = a.selesai_at!
+    per.set(a.user_id, r)
+  }
+  const urut = [...per]
+    .map(([user_id, r]) => ({ user_id, username: nama.get(user_id)!, ...r, peringkat: 0 }))
+    .sort((a, b) => b.jumlah - a.jumlah || a.tercapai.localeCompare(b.tercapai) || a.username.localeCompare(b.username))
+  urut.forEach((r, i) => (r.peringkat = i > 0 && urut[i - 1].jumlah === r.jumlah ? urut[i - 1].peringkat : i + 1))
+  return urut
+}
+
+/** Berapa try out lagi agar menyamai peserta tepat di atas (dan berbagi peringkatnya). */
+export function targetNaik(daftar: BarisPeringkat[], userId: string): { kurang: number; peringkat: number } | null {
+  const saya = daftar.find((r) => r.user_id === userId)
+  if (!saya || saya.peringkat === 1) return null
+  const atas = daftar.filter((r) => r.jumlah > saya.jumlah).at(-1)!
+  return { kurang: atas.jumlah - saya.jumlah, peringkat: atas.peringkat }
+}
+
+/** Pangkat penerbang menurut jumlah try out yang dihitung. */
+export const PANGKAT = [
+  { nama: 'Kadet', mulai: 0 },
+  { nama: 'Kopilot', mulai: 5 },
+  { nama: 'Kapten', mulai: 15 },
+  { nama: 'Kapten Senior', mulai: 30 },
+] as const
+
+export function pangkat(jumlah: number) {
+  const i = PANGKAT.findLastIndex((p) => jumlah >= p.mulai)
+  const berikut = PANGKAT[i + 1]
+  return { nama: PANGKAT[i].nama, berikut: berikut ? { nama: berikut.nama, kurang: berikut.mulai - jumlah } : null }
+}

@@ -276,3 +276,16 @@ export async function hapusPeserta(userId: string): Promise<{ galat?: string }> 
   revalidatePath('/admin/peserta')
   return {}
 }
+
+/** Tandai laporan soal sudah ditangani (atau buka lagi). Dipakai sebagai aksi form di halaman Laporan. */
+export async function ubahStatusLaporan(id: string, status: 'baru' | 'selesai') {
+  await aksiUntuk('admin')
+  if (!POLA_UUID.test(id) || (status !== 'baru' && status !== 'selesai')) return
+  const { error } = await db()
+    .from('laporan')
+    .update({ status, selesai_at: status === 'selesai' ? new Date().toISOString() : null })
+    .eq('id', id)
+  // Membuka lagi bisa bentrok dengan laporan baru dari peserta yang sama untuk soal yang sama (indeks unik).
+  if (error && error.code !== '23505') throw new Error(`Database: ${error.message}`)
+  revalidatePath('/admin', 'layout')
+}

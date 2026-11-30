@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation'
 import { db, pasti } from './db'
 import {
+  jawabanPercobaan,
   kumpulkanPercobaan,
   percobaanMilik,
   POLA_UUID,
@@ -10,8 +11,9 @@ import {
   soalBank,
   type Bank,
 } from './percobaan'
+import { alasanSah, pesanGalatLaporan } from './laporan'
 import { aksiUntuk } from './sesi'
-import { jawabanSah, type Soal } from './soal'
+import { jawabanSah, type Jawaban, type Soal } from './soal'
 import { acak, undiSoal } from './undian'
 
 const TENGGANG_MS = 10_000
@@ -100,6 +102,37 @@ export async function simpanJawaban(attemptId: string, questionId: string, jawab
     .from('answers')
     .upsert({ attempt_id: a.id, question_id: questionId, jawaban, ragu: ragu === true }, { onConflict: 'attempt_id,question_id' })
   return error ? { ok: false, galat: 'Belum tersimpan.' } : { ok: true }
+}
+
+export type Progres =
+  | { selesai: true }
+  | { selesai: false; kini: number; jawaban: Record<string, { jawaban: Jawaban; ragu: boolean }> }
+
+/**
+ * Jawaban tersimpan dan jam server terbaru. Dipanggil setiap halaman tes tampil, karena tombol mundur/maju
+ * browser memulihkan halaman dari cache router dengan data saat pertama dibuka.
+ */
+export async function progresTes(attemptId: string): Promise<Progres> {
+  const s = await aksiUntuk('peserta')
+  const a = await percobaanMilik(attemptId, s.id)
+  if (!a || a.selesai_at || Date.now() > Date.parse(a.batas_at) + TENGGANG_MS) return { selesai: true }
+  const baris = await jawabanPercobaan(a.id)
+  return { selesai: false, kini: Date.now(), jawaban: Object.fromEntries(baris.map((j) => [j.question_id, { jawaban: j.jawaban, ragu: j.ragu }])) }
+}
+
+/** Laporkan soal yang dianggap keliru dari halaman review. Laporan terbuka yang sama diperbarui, tidak digandakan. */
+export async function laporkanSoal(attemptId: string, questionId: string, alasan: string, catatan: string): Promise<{ ok?: true; galat?: string }> {
+  const s = await aksiUntuk('peserta')
+  if (!alasanSah(alasan)) return { galat: 'Pilih alasan laporan.' }
+  const teks = String(catatan ?? '').trim().slice(0, 500) || null
+  const a = await percobaanMilik(attemptId, s.id)
+  if (!a?.selesai_at || !a.urutan_soal.includes(questionId)) return { galat: 'Soal ini tidak ada di try out yang sudah kamu kumpulkan.' }
+  const ada = await db().from('laporan').select('id').eq('user_id', s.id).eq('question_id', questionId).eq('status', 'baru').maybeSingle<{ id: string }>()
+  if (ada.error) return { galat: pesanGalatLaporan(ada.error) }
+  const { error } = ada.data
+    ? await db().from('laporan').update({ alasan, catatan: teks, attempt_id: a.id }).eq('id', ada.data.id)
+    : await db().from('laporan').insert({ question_id: questionId, user_id: s.id, attempt_id: a.id, alasan, catatan: teks })
+  return error ? { galat: pesanGalatLaporan(error) } : { ok: true }
 }
 
 export async function kumpulkan(attemptId: string) {

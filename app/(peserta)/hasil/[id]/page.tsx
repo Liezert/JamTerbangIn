@@ -63,6 +63,10 @@ export default async function HalamanHasil({ params }: PageProps<'/hasil/[id]'>)
   const nBaru = Math.min(bank.jumlah_soal_per_tes, berkunci)
 
   const item = itemPembahasan(a, soal, jawaban)
+  // Soal yang laporannya dari peserta ini masih terbuka. Jika tabel laporan belum dibuat, anggap belum ada.
+  const { data: laporan } = await db().from('laporan').select('question_id').eq('user_id', s.id).eq('status', 'baru').limit(1000)
+  const diTesIni = new Set(a.urutan_soal)
+  const dilaporkan = (laporan ?? []).map((l: { question_id: string }) => l.question_id).filter((q) => diTesIni.has(q))
 
   return (
     <>
@@ -150,7 +154,7 @@ export default async function HalamanHasil({ params }: PageProps<'/hasil/[id]'>)
         </section>
       </div>
 
-      <Pembahasan item={item} />
+      <Pembahasan item={item} lapor={{ attemptId: a.id, sudah: dilaporkan }} />
       <p className="catatan">Pembahasan hanya tampil jika tersedia di file sumber.</p>
     </>
   )

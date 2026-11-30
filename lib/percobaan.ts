@@ -1,6 +1,7 @@
 import 'server-only'
 import type { ItemPembahasan } from '@/components/Pembahasan'
 import { db, pasti, semua, urlGambar } from './db'
+import { lamaMenit } from './format'
 import { hitungNilai, huruf, nilaiJawaban, normalisasi, soalPublik, type Hasil, type Jawaban, type Soal } from './soal'
 
 export type Percobaan = {
@@ -110,8 +111,8 @@ export async function riwayatTerakhir(userId: string, bankId: string): Promise<M
   return new Map(baris.map((r) => [r.question_id, r.hasil]))
 }
 
-export const lamaMenit = (a: Pick<Percobaan, 'mulai_at' | 'selesai_at'>) =>
-  a.selesai_at ? Math.max(0, Math.round((Date.parse(a.selesai_at) - Date.parse(a.mulai_at)) / 60_000)) : 0
+// Dipindah ke format.ts agar bisa dipakai modul yang diuji tanpa database; diekspor ulang untuk impor lama.
+export { lamaMenit }
 
 type RingkasMasuk = Pick<Percobaan, 'id' | 'nomor_percobaan' | 'mulai_at' | 'selesai_at' | 'nilai'>
 

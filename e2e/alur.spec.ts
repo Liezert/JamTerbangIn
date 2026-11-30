@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -94,16 +94,35 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   const kartu = page.locator('.kartu-soal')
   const jumlah = Number((await page.locator('.tes-judul.hanya-desktop span').innerText()).match(/(\d+) soal acak/)![1])
   expect(jumlah).toBe(5)
+  const judulSoal = kartu.getByRole('heading', { level: 1 })
+  const putus = (r: Route) => (r.request().method() === 'POST' ? r.abort() : r.continue())
   for (let i = 0; i < jumlah; i++) {
-    await expect(kartu.getByRole('heading', { level: 1 })).toContainText(`Soal ${i + 1}`)
+    await expect(judulSoal).toContainText(`Soal ${i + 1}`)
+    const terakhir = i === jumlah - 1
+    // Soal terakhir dijawab saat koneksi ke server putus.
+    if (terakhir) await page.route('**/tes/**', putus)
     const isian = kartu.locator('input[id^="isian-"]')
     if (await isian.count()) for (const el of await isian.all()) await el.fill('Bandung')
     else await kartu.locator('button.opsi').first().click()
-    await expect(kartu.getByRole('status')).toHaveText(/Jawaban tersimpan/)
+    await expect(kartu.getByRole('status')).toHaveText(terakhir ? /Belum tersimpan/ : /Jawaban tersimpan/)
     if (i === 0) await kartu.getByRole('button', { name: 'Tandai ragu-ragu' }).click()
     if (i < jumlah - 1) await kartu.getByRole('button', { name: 'Berikutnya' }).click()
   }
+
+  // Halaman dimuat ulang (misalnya Wi-Fi putus lalu refresh): jawaban yang belum terkirim dan posisi soal dipulihkan.
+  await page.unroute('**/tes/**', putus)
+  await page.reload()
+  await expect(judulSoal).toContainText(`Soal ${jumlah}`)
+  await expect(kartu.getByRole('status')).toHaveText(/Jawaban tersimpan/)
   await expect(page.locator('.kemajuan-teks')).toHaveText(`${jumlah} dari ${jumlah} dijawab`)
+
+  // Mundur ke Beranda lalu maju lagi: jawaban dan posisi soal tetap, tidak mulai dari nol.
+  await page.goBack()
+  await expect(page).toHaveURL(/\/beranda$/)
+  await page.goForward()
+  await expect(page).toHaveURL(/\/tes\/[0-9a-f-]{36}$/)
+  await expect(page.locator('.kemajuan-teks')).toHaveText(`${jumlah} dari ${jumlah} dijawab`)
+  await expect(judulSoal).toContainText(`Soal ${jumlah}`)
 
   await kartu.getByRole('button', { name: 'Kumpulkan' }).click()
   const dialog = page.getByRole('dialog')
@@ -117,6 +136,37 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   await page.getByRole('button', { name: /^Ragu-ragu 1$/ }).click()
   await expect(page.locator('article')).toHaveCount(1)
 
+  // Laporkan soal yang dianggap keliru dari halaman review.
+  await page.locator('article').getByRole('button', { name: 'Laporkan soal' }).click()
+  const lapor = page.getByRole('dialog')
+  await lapor.getByLabel('Kunci jawaban salah').check()
+  await lapor.getByLabel('Catatan').fill('Laporan uji e2e.')
+  await lapor.getByRole('button', { name: 'Kirim laporan' }).click()
+  await expect(page.locator('article').getByText('Laporan terkirim ke admin.')).toBeVisible()
+  await expect(page.locator('article').getByRole('button', { name: 'Ubah laporan' })).toBeVisible()
+
   await page.getByRole('link', { name: 'Riwayat' }).first().click()
   await expect(page.getByRole('heading', { name: judul })).toBeVisible()
+
+  // Peringkat dan profil: peserta ini kini punya 1 try out yang dihitung.
+  await page.getByRole('link', { name: 'Peringkat' }).first().click()
+  await expect(page.locator('.posisi-saya')).toContainText('1 try out')
+  await page.locator('.daftar-peringkat li.saya').click()
+  await expect(page).toHaveURL(new RegExp(`/profil/${peserta.u.replace('.', '\\.')}$`))
+  await expect(page.locator('.profil-kepala')).toContainText('Kadet')
+  await expect(page.getByRole('heading', { name: 'Rekap per ujian' })).toBeVisible()
+})
+
+test('admin melihat laporan soal lalu menandainya selesai', async ({ page }) => {
+  await masuk(page, admin.u, admin.p)
+  await expect(page).toHaveURL(/\/admin$/)
+  await page.getByRole('link', { name: /Laporan/ }).first().click()
+  const kartu = page.locator('.daftar-laporan li', { hasText: judul })
+  await expect(kartu).toContainText('Kunci jawaban salah')
+  await expect(kartu).toContainText('Laporan uji e2e.')
+  await kartu.getByRole('link', { name: 'Buka di editor' }).click()
+  await expect(page).toHaveURL(/\/admin\/bank\/[0-9a-f-]{36}\?soal=[0-9a-f-]{36}$/)
+  await page.goBack()
+  await page.locator('.daftar-laporan li', { hasText: judul }).getByRole('button', { name: 'Tandai selesai' }).click()
+  await expect(page.locator('.daftar-laporan li', { hasText: judul })).toHaveCount(0)
 })

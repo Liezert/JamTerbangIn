@@ -13,10 +13,12 @@ const NAV: Record<Peran, Nav[]> = {
   peserta: [
     { href: '/beranda', label: 'Beranda', ikon: 'beranda', aktif: (p) => p === '/beranda' },
     { href: '/riwayat', label: 'Riwayat', ikon: 'riwayat', aktif: (p) => p.startsWith('/riwayat') || p.startsWith('/hasil') },
+    { href: '/peringkat', label: 'Peringkat', ikon: 'piala', aktif: (p) => p.startsWith('/peringkat') || p.startsWith('/profil') },
   ],
   admin: [
     { href: '/admin', label: 'Bank soal', ikon: 'buku', aktif: (p) => p === '/admin' || p.startsWith('/admin/bank') || p === '/panduan-format' },
     { href: '/admin/peserta', label: 'Peserta', ikon: 'orang', aktif: (p) => p.startsWith('/admin/peserta') },
+    { href: '/admin/laporan', label: 'Laporan', ikon: 'bendera', aktif: (p) => p.startsWith('/admin/laporan') },
   ],
 }
 
@@ -42,10 +44,22 @@ function TombolKeluar({ penuh }: { penuh?: boolean }) {
   )
 }
 
-export function Shell({ peran, username, children }: { peran: Peran; username: string; children: ReactNode }) {
+export function Shell({
+  peran,
+  username,
+  lencana = {},
+  children,
+}: {
+  peran: Peran
+  username: string
+  /** Angka kecil di samping menu, misalnya jumlah laporan baru. */
+  lencana?: Record<string, number>
+  children: ReactNode
+}) {
   const path = usePathname()
   const nav = NAV[peran]
   const sebutan = peran === 'admin' ? 'Pengelola soal' : 'Peserta'
+  const profil = peran === 'peserta' ? `/profil/${username}` : null
   const avatar = <span className="avatar">{username[0]}</span>
   return (
     <div className="shell">
@@ -57,6 +71,11 @@ export function Shell({ peran, username, children }: { peran: Peran; username: s
           {nav.map((n) => (
             <Link key={n.href} href={n.href} className="nav-item" aria-current={n.aktif(path) ? 'page' : undefined}>
               <Ikon n={n.ikon} /> {n.label}
+              {!!lencana[n.href] && (
+                <span className="lencana" aria-label={`${lencana[n.href]} baru`}>
+                  {lencana[n.href]}
+                </span>
+              )}
             </Link>
           ))}
         </nav>
@@ -64,7 +83,7 @@ export function Shell({ peran, username, children }: { peran: Peran; username: s
         <div className="akun">
           {avatar}
           <div className="akun-nama">
-            <b>{username}</b>
+            <b>{profil ? <Link href={profil}>{username}</Link> : username}</b>
             <span>{sebutan}</span>
           </div>
           <TombolKeluar />
@@ -80,6 +99,11 @@ export function Shell({ peran, username, children }: { peran: Peran; username: s
               <b>{username}</b>
               <span>{sebutan}</span>
             </div>
+            {profil && (
+              <Link href={profil} className="btn btn-sekunder btn-penuh">
+                <Ikon n="orang" /> Profil saya
+              </Link>
+            )}
             <TombolTema penuh />
             <TombolKeluar penuh />
           </div>
@@ -92,6 +116,11 @@ export function Shell({ peran, username, children }: { peran: Peran; username: s
         {nav.map((n) => (
           <Link key={n.href} href={n.href} className="tab" aria-current={n.aktif(path) ? 'page' : undefined}>
             <Ikon n={n.ikon} /> {n.label}
+            {!!lencana[n.href] && (
+              <span className="lencana" aria-label={`${lencana[n.href]} baru`}>
+                {lencana[n.href]}
+              </span>
+            )}
           </Link>
         ))}
       </nav>

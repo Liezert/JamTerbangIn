@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
-import { kumpulkan, simpanJawaban, type StatusSimpan } from '@/lib/aksi-peserta'
+import { kumpulkan, progresTes, simpanJawaban, type Progres, type StatusSimpan } from '@/lib/aksi-peserta'
 import { huruf, type Jawaban, type SoalPublik } from '@/lib/soal'
 import { tunggu } from '@/lib/unggah'
 import { GambarSoal } from './GambarSoal'
@@ -15,6 +15,25 @@ type Isi = { jawaban: Jawaban; ragu: boolean }
 type Status = 'menyimpan' | 'tersimpan' | 'gagal'
 
 const terisi = (j: Jawaban | undefined) => (Array.isArray(j) ? j.some((x) => x.trim() !== '') : !!j)
+
+// Cadangan di browser: posisi soal dan jawaban yang belum terkirim, agar refresh atau Wi-Fi putus tidak menghilangkannya.
+type Lokal = { t: number; idx: number; tertunda: Record<string, Isi> }
+const AWALAN = 'jt-tes:'
+function bacaLokal(kunci: string): Partial<Lokal> {
+  try {
+    return JSON.parse(localStorage.getItem(kunci) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+function tulisLokal(kunci: string, isi: Lokal | null) {
+  try {
+    if (isi) localStorage.setItem(kunci, JSON.stringify(isi))
+    else localStorage.removeItem(kunci)
+  } catch {
+    // Mode privat atau penyimpanan penuh: jawaban tetap tersimpan di server, hanya cadangannya yang tidak ada.
+  }
+}
 
 function jamMenit(ms: number) {
   const t = Math.max(0, Math.ceil(ms / 1000))
@@ -50,6 +69,14 @@ export function Ujian(p: {
   const ulang = useRef(new Map<string, number>())
   const tunda = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const tutup = useRef(false)
+  const tertunda = useRef(new Map<string, Isi>())
+  const idxRef = useRef(0)
+  const pulih = useRef(false)
+  const kunciLokal = AWALAN + p.attemptId
+  const simpanLokal = useCallback(
+    () => tulisLokal(kunciLokal, { t: Date.now(), idx: idxRef.current, tertunda: Object.fromEntries(tertunda.current) }),
+    [kunciLokal],
+  )
 
   const soal = p.soal[idx]
   const isiIni = isi[soal.id] ?? { jawaban: null, ragu: false }
@@ -73,11 +100,14 @@ export function Ujian(p: {
       if (hasil.ok) {
         ulang.current.delete(qid)
         if (antre.current.has(qid)) return kirimSoal(qid)
+        tertunda.current.delete(qid)
+        simpanLokal()
         setStatus((s) => ({ ...s, [qid]: 'tersimpan' }))
         return
       }
       if (hasil.selesai) {
         tutup.current = true
+        tulisLokal(kunciLokal, null)
         router.replace(`/hasil/${p.attemptId}`)
         return
       }
@@ -87,7 +117,7 @@ export function Ujian(p: {
       ulang.current.set(qid, ke)
       setTimeout(() => kirimSoal(qid), Math.min(15_000, 1000 * 2 ** ke))
     },
-    [p.attemptId, router],
+    [p.attemptId, router, simpanLokal, kunciLokal],
   )
 
   function ubah(qid: string, ubahan: Partial<Isi>, jeda = 0) {
@@ -95,6 +125,8 @@ export function Ujian(p: {
     setIsi({ ...isi, [qid]: baru })
     setStatus((s) => ({ ...s, [qid]: 'menyimpan' }))
     antre.current.set(qid, baru)
+    tertunda.current.set(qid, baru)
+    simpanLokal()
     clearTimeout(tunda.current.get(qid))
     if (jeda) tunda.current.set(qid, setTimeout(() => kirim(qid), jeda))
     else kirim(qid)
@@ -118,15 +150,17 @@ export function Ujian(p: {
       }
       await tunggu(() => !antre.current.size && !jalan.current.size, 8000)
       tutup.current = true
+      if (!tertunda.current.size) tulisLokal(kunciLokal, null)
       try {
         await kumpulkan(p.attemptId)
       } catch {
         tutup.current = false
+        simpanLokal()
         setGalatKumpul('Jawaban belum terkumpul karena koneksi terputus. Periksa internet, lalu tekan Kumpulkan lagi.')
         if (!dialog.current?.open) dialog.current?.showModal()
       }
     })
-  }, [kirim, p.attemptId])
+  }, [kirim, p.attemptId, kunciLokal, simpanLokal])
 
   // Timer dihitung dari batas waktu di server, jadi tetap benar walau halaman dimuat ulang.
   const kumpulRef = useRef(kumpulkanSekarang)
@@ -145,6 +179,50 @@ export function Ujian(p: {
     }, 1000)
     return () => clearInterval(t)
   }, [p.batas, p.kiniServer])
+
+  // Pulihkan progres setiap halaman tes tampil: dari server (jawaban tersimpan dan jam terbaru) dan dari cadangan
+  // browser (posisi soal dan jawaban yang belum terkirim). Tombol mundur/maju browser memulihkan halaman dari cache
+  // dengan data lama, jadi data awal dari props tidak bisa dipercaya.
+  useEffect(() => {
+    let batal = false
+    const lokal = bacaLokal(kunciLokal)
+    const ada = new Set(p.soal.map((q) => q.id))
+    // Dimuat ke ref sekarang juga, supaya jawaban baru sebelum pemulihan selesai tidak menimpa cadangan ini.
+    for (const [qid, v] of Object.entries(lokal.tertunda ?? {})) if (ada.has(qid)) tertunda.current.set(qid, v)
+    const idxLokal = typeof lokal.idx === 'number' && lokal.idx >= 0 && lokal.idx < p.soal.length ? lokal.idx : null
+    if (idxLokal !== null) idxRef.current = idxLokal
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k?.startsWith(AWALAN) && k !== kunciLokal && (bacaLokal(k).t ?? 0) < Date.now() - 2 * 86_400_000) tulisLokal(k, null)
+    }
+    function terapkan(r: Progres | null) {
+      if (batal) return
+      if (r?.selesai) {
+        tutup.current = true
+        tulisLokal(kunciLokal, null)
+        router.replace(`/hasil/${p.attemptId}`)
+        return
+      }
+      if (r) selisihJam.current = r.kini - Date.now()
+      pulih.current = true
+      setIsi((s) => ({ ...s, ...(r?.jawaban ?? {}), ...Object.fromEntries(tertunda.current) }))
+      if (idxLokal !== null) setIdx(idxLokal)
+      for (const [qid, v] of tertunda.current) {
+        antre.current.set(qid, v)
+        kirim(qid)
+      }
+    }
+    progresTes(p.attemptId).then(terapkan, () => terapkan(null))
+    return () => {
+      batal = true
+    }
+  }, [kunciLokal, p.attemptId, p.soal, kirim, router])
+
+  useEffect(() => {
+    if (!pulih.current) return
+    idxRef.current = idx
+    simpanLokal()
+  }, [idx, simpanLokal])
 
   // Keyboard: A sampai E memilih opsi, panah kiri dan kanan pindah soal.
   const pilihRef = useRef(pilih)

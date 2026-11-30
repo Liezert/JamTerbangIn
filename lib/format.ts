@@ -26,3 +26,7 @@ export const duaDigit = (n: number) => String(n).padStart(2, '0')
 
 /** Waktu sekarang untuk komponen server (dirender per permintaan). */
 export const kini = () => Date.now()
+
+/** Lama pengerjaan dalam menit, dari mulai sampai dikumpulkan. */
+export const lamaMenit = (a: { mulai_at: string; selesai_at: string | null }) =>
+  a.selesai_at ? Math.max(0, Math.round((Date.parse(a.selesai_at) - Date.parse(a.mulai_at)) / 60_000)) : 0

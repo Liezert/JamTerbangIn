@@ -447,7 +447,8 @@ select.input {
   max-width: 100%;
   overflow-x: auto;
 }
-.segmen button {
+.segmen button,
+.segmen a {
   min-height: 44px;
   padding: 0 14px;
   border-radius: 8px;
@@ -459,7 +460,13 @@ select.input {
   cursor: pointer;
   white-space: nowrap;
 }
-.segmen button[aria-pressed='true'] {
+.segmen a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.segmen button[aria-pressed='true'],
+.segmen a[aria-current='page'] {
   background: var(--surface);
   color: var(--ink);
   font-weight: 600;
@@ -1030,7 +1037,8 @@ select.input {
   text-align: right;
   white-space: nowrap;
 }
-.tabel td.mono {
+.tabel td.mono,
+.tabel td.sebaris {
   white-space: nowrap;
 }
 .nama-berkas {
@@ -1310,6 +1318,21 @@ button.opsi:hover {
 .opsi.salah .huruf {
   background: var(--danger);
   color: var(--on-accent);
+}
+.tanda-jawaban {
+  font-weight: 600;
+  flex-shrink: 0;
+}
+/* Di layar sempit label "Jawabanmu, Jawaban benar" turun ke baris sendiri, supaya teks opsi tidak terjepit. */
+@media (max-width: 600px) {
+  .opsi:has(.tanda-jawaban) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .tanda-jawaban {
+    flex-basis: 100%;
+    padding-left: 42px;
+  }
 }
 .kosong-isian {
   display: inline-block;
@@ -1963,4 +1986,261 @@ dialog.lembar {
   .form-soal .soal-bawah .btn {
     flex: 1;
   }
+}
+
+/* Peringkat */
+.posisi-atas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.posisi-saya .skor-besar {
+  font-size: 64px;
+}
+.daftar-peringkat {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.daftar-peringkat li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px 36px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--line);
+}
+.daftar-peringkat li:hover {
+  background: var(--surface-2);
+}
+.daftar-peringkat li.saya {
+  background: var(--accent-soft);
+}
+.no-peringkat {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+.no-peringkat.atas {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+.nama-peringkat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.nama-peringkat a {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Seluruh baris bisa diklik untuk membuka profil. */
+.nama-peringkat a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.angka-peringkat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 72px;
+}
+.angka-peringkat b {
+  font-size: 17px;
+}
+@media (max-width: 600px) {
+  .daftar-peringkat li {
+    grid-template-columns: 32px 32px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  .no-peringkat {
+    width: 32px;
+    height: 32px;
+  }
+  .daftar-peringkat .avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .posisi-saya .skor-besar {
+    font-size: 52px;
+  }
+}
+
+/* Profil peserta */
+.akun-nama b a {
+  color: inherit;
+}
+.profil-identitas {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.profil-identitas h1 {
+  font-size: 28px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.avatar-besar {
+  width: 64px;
+  height: 64px;
+  border-radius: 32px;
+  font-size: 26px;
+}
+.pangkat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 16px;
+}
+.pangkat-baris {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pangkat-baris b {
+  font-size: 18px;
+}
+.bilah-pangkat {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.bilah-pangkat i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+}
+.tangga-pangkat {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.tangga-pangkat li {
+  display: flex;
+  flex-direction: column;
+}
+.tangga-pangkat li[aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.judul-bagian {
+  font-size: 20px;
+  font-weight: 700;
+}
+.rekap-ujian {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 20px;
+}
+.grafik-kecil {
+  height: 120px;
+  gap: 6px;
+}
+.grafik-kecil .batang {
+  font-size: 12px;
+}
+.grafik-kecil + .label-batang {
+  gap: 6px;
+}
+.grafik-kecil + .label-batang span {
+  font-size: 11px;
+}
+
+/* Laporan soal di halaman review */
+.lapor-baris {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: -4px;
+}
+.pilihan-alasan {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pilihan-alasan label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.pilihan-alasan input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+/* Halaman Laporan (admin) dan lencana menu */
+.lencana {
+  margin-left: auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--danger);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+.tab {
+  position: relative;
+}
+.tab .lencana {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 6px);
+  margin: 0;
+}
+.daftar-laporan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.catatan-laporan {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--line);
+  background: var(--surface-2);
+  border-radius: 0 8px 8px 0;
+}
+.laporan-bawah {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }

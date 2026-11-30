@@ -51,10 +51,11 @@ function IsianKunci({ jumlah, kunci, onUbah }: { jumlah: number; kunci: string[]
   )
 }
 
-export function Editor({ bank, soal: awal, urlDasar }: { bank: Bank; soal: Soal[]; urlDasar: string }) {
+export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; soal: Soal[]; urlDasar: string; soalAwal?: string }) {
   const router = useRouter()
   const [daftar, setDaftar] = useState(awal)
-  const [pilihId, setPilihId] = useState(awal[0]?.id)
+  // ?soal=<id> (dari halaman Laporan) membuka soal itu langsung.
+  const [pilihId, setPilihId] = useState((awal.find((q) => q.id === soalAwal) ?? awal[0])?.id)
   const [cari, setCari] = useState('')
   const [saring, setSaring] = useState<'semua' | 'tanpa'>('semua')
   const [simpan, setSimpan] = useState<Record<string, Simpan>>({})

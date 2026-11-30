@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cekPeran, halamanAwal, type Sesi } from '../lib/peran'
+import { dihitung, pangkat, susunPeringkat, targetNaik, type PercobaanSelesai } from '../lib/peringkat'
 import { pecahRumus } from '../lib/rumus'
 import { hitungNilai, jawabanSah, nilaiJawaban, punyaKunci, soalPublik, type Hasil, type Soal } from '../lib/soal'
 import { undiSoal } from '../lib/undian'
@@ -186,5 +187,79 @@ describe('rumus blok dan ganti baris', () => {
       { teks: 'Jadi x = 1.' },
     ])
     expect(pecahRumus('a\n$x$\nb')).toEqual([{ teks: 'a\n' }, { rumus: 'x', blok: false }, { teks: '\nb' }])
+  })
+})
+
+describe('peringkat', () => {
+  const akun = [
+    { id: 'u1', username: 'ani' },
+    { id: 'u2', username: 'budi' },
+    { id: 'u3', username: 'cici' },
+    { id: 'u4', username: 'dodi' },
+  ]
+  let n = 0
+  const tes = (user_id: string, selesai: string | null, benar: number, salah: number, kosong: number): PercobaanSelesai => ({
+    id: `a${++n}`,
+    user_id,
+    bank_id: 'b1',
+    nomor_percobaan: n,
+    mulai_at: '2026-11-30T01:00:00Z',
+    selesai_at: selesai,
+    nilai: benar * 10,
+    benar,
+    salah,
+    kosong,
+  })
+
+  it('hanya menghitung try out yang dikumpulkan dengan minimal separuh soal dijawab', () => {
+    expect(dihitung(tes('u1', '2026-11-30T01:10:00Z', 3, 2, 5))).toBe(true)
+    expect(dihitung(tes('u1', '2026-11-30T01:10:00Z', 0, 4, 6))).toBe(false)
+    expect(dihitung(tes('u1', '2026-11-30T01:10:00Z', 0, 0, 10))).toBe(false)
+    expect(dihitung(tes('u1', null, 10, 0, 0))).toBe(false)
+  })
+
+  it('urut menurut jumlah try out, seri berbagi peringkat dan yang lebih dulu mencapai di atas', () => {
+    const daftar = susunPeringkat(
+      [
+        tes('u1', '2026-11-30T02:00:00Z', 5, 0, 0),
+        tes('u2', '2026-11-30T01:30:00Z', 5, 0, 0),
+        tes('u2', '2026-11-30T01:40:00Z', 5, 0, 0),
+        tes('u3', '2026-11-30T01:20:00Z', 5, 0, 0),
+        tes('u3', '2026-11-30T01:50:00Z', 5, 0, 0),
+        tes('u4', '2026-11-30T01:20:00Z', 0, 0, 5),
+      ],
+      akun,
+    )
+    expect(daftar.map((r) => [r.username, r.jumlah, r.peringkat])).toEqual([
+      ['budi', 2, 1],
+      ['cici', 2, 1],
+      ['ani', 1, 3],
+    ])
+    expect(daftar[0].menit).toBe(70)
+  })
+
+  it('target naik: jumlah try out untuk menyamai peserta tepat di atas', () => {
+    const daftar = susunPeringkat(
+      [
+        tes('u1', '2026-11-30T02:00:00Z', 5, 0, 0),
+        tes('u2', '2026-11-30T01:30:00Z', 5, 0, 0),
+        tes('u2', '2026-11-30T01:40:00Z', 5, 0, 0),
+        tes('u2', '2026-11-30T01:45:00Z', 5, 0, 0),
+        tes('u3', '2026-11-30T01:20:00Z', 5, 0, 0),
+        tes('u3', '2026-11-30T01:50:00Z', 5, 0, 0),
+      ],
+      akun,
+    )
+    expect(targetNaik(daftar, 'u1')).toEqual({ kurang: 1, peringkat: 2 })
+    expect(targetNaik(daftar, 'u3')).toEqual({ kurang: 1, peringkat: 1 })
+    expect(targetNaik(daftar, 'u2')).toBeNull()
+    expect(targetNaik(daftar, 'u4')).toBeNull()
+  })
+
+  it('pangkat penerbang dan sisa try out menuju pangkat berikutnya', () => {
+    expect(pangkat(0)).toEqual({ nama: 'Kadet', berikut: { nama: 'Kopilot', kurang: 5 } })
+    expect(pangkat(5)).toEqual({ nama: 'Kopilot', berikut: { nama: 'Kapten', kurang: 10 } })
+    expect(pangkat(29)).toEqual({ nama: 'Kapten', berikut: { nama: 'Kapten Senior', kurang: 1 } })
+    expect(pangkat(31)).toEqual({ nama: 'Kapten Senior', berikut: null })
   })
 })
