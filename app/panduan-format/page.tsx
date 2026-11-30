@@ -6,7 +6,7 @@ import { Wordmark } from '@/components/Shell'
 
 export const metadata: Metadata = { title: 'Panduan format bank soal' }
 
-// Halaman statis: isi format-bank-soal.md dibaca saat build.
+// format-bank-soal.md ikut dibundel (terdeteksi output file tracing); dibaca per permintaan karena root layout membaca cookie tema.
 export default function Panduan() {
   const isi = readFileSync(join(process.cwd(), 'format-bank-soal.md'), 'utf8')
   return (

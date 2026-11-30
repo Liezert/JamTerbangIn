@@ -2,12 +2,21 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { MulaiTes } from '@/components/Form'
-import { Pembahasan, type ItemPembahasan } from '@/components/Pembahasan'
-import { db, pasti, urlGambar } from '@/lib/db'
+import { Pembahasan } from '@/components/Pembahasan'
+import { db, pasti } from '@/lib/db'
 import { durasi, kini, tanggalJam } from '@/lib/format'
-import { kumpulkanPercobaan, lamaMenit, percobaanMilik, ringkas, soalBank, type Bank, type Percobaan } from '@/lib/percobaan'
+import {
+  itemPembahasan,
+  jawabanPercobaan,
+  kumpulkanPercobaan,
+  lamaMenit,
+  percobaanMilik,
+  ringkas,
+  soalBank,
+  type Bank,
+  type Percobaan,
+} from '@/lib/percobaan'
 import { halamanUntuk } from '@/lib/sesi'
-import { huruf, normalisasi, soalPublik, type Hasil, type Jawaban } from '@/lib/soal'
 
 export const metadata: Metadata = { title: 'Hasil' }
 
@@ -32,12 +41,7 @@ export default async function HalamanHasil({ params }: PageProps<'/hasil/[id]'>)
       .order('nomor_percobaan')
       .then((r) => pasti<Percobaan[]>(r)),
     soalBank(a.bank_id),
-    db()
-      .from('answers')
-      .select('question_id,jawaban,ragu,hasil')
-      .eq('attempt_id', a.id)
-      .limit(1000)
-      .then((r) => pasti<{ question_id: string; jawaban: Jawaban; ragu: boolean; hasil: Hasil | null }[]>(r)),
+    jawabanPercobaan(a.id),
   ])
 
   const r = ringkas(semuaPercobaan)
@@ -58,38 +62,7 @@ export default async function HalamanHasil({ params }: PageProps<'/hasil/[id]'>)
   const berkunci = soal.filter((q) => q.punya_kunci).length
   const nBaru = Math.min(bank.jumlah_soal_per_tes, berkunci)
 
-  const petaSoal = new Map(soal.map((q) => [q.id, q]))
-  const petaJawaban = new Map(jawaban.map((j) => [j.question_id, j]))
-  const item: ItemPembahasan[] = a.urutan_soal
-    .filter((qid) => petaSoal.has(qid))
-    .map((qid, i) => {
-      const q = petaSoal.get(qid)!
-      const j = petaJawaban.get(qid)
-      const p = soalPublik(q, a.urutan_opsi[qid], urlGambar)
-      const dipilih = new Set(Array.isArray(j?.jawaban) ? j.jawaban : j?.jawaban ? [j.jawaban] : [])
-      const kunci = new Set(q.tipe === 'isian' ? [] : (q.kunci as string[]))
-      const isi = Array.isArray(j?.jawaban) ? j.jawaban : []
-      return {
-        id: q.id,
-        nomor: i + 1,
-        tipe: q.tipe,
-        konteks: q.konteks,
-        pertanyaan: q.pertanyaan,
-        gambar: p.gambar,
-        opsi: p.opsi.map((o, k) => ({ ...o, huruf: huruf(k), dipilih: dipilih.has(o.id), kunci: kunci.has(o.id) })),
-        isian:
-          q.tipe === 'isian'
-            ? (q.kunci as string[][]).map((d, k) => ({
-                jawaban: isi[k] ?? '',
-                diterima: d,
-                cocok: d.some((x) => normalisasi(x) === normalisasi(isi[k] ?? '')),
-              }))
-            : [],
-        hasil: j?.hasil ?? 'kosong',
-        ragu: j?.ragu ?? false,
-        pembahasan: q.pembahasan,
-      }
-    })
+  const item = itemPembahasan(a, soal, jawaban)
 
   return (
     <>

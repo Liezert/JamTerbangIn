@@ -65,8 +65,9 @@ Sebelum tes e2e pertama, pasang browser sekali dengan `npx playwright install ch
 
 1. Push repositori ke GitHub, lalu di Vercel pilih **Add New > Project** dan impor repositori ini.
 2. Di **Environment Variables**, isi `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, dan `SESSION_SECRET`. `ADMIN_USERNAME` dan `ADMIN_PASSWORD` tidak perlu di Vercel karena seed dijalankan dari komputer sendiri.
-3. Deploy. Pengaturan build bawaan Next.js sudah cukup.
-4. Jalankan `npm run seed` dari komputer sendiri dengan `.env.local` yang menunjuk ke proyek Supabase yang sama.
+3. Di **Settings > Functions > Function Region**, pilih region yang sama dengan proyek Supabase (misalnya Singapore `sin1` untuk Supabase `ap-southeast-1`). Bawaannya Washington `iad1`; jika database ada di Asia, setiap halaman jadi sekitar 3 kali lebih lambat karena tiap query menyeberang benua.
+4. Deploy. Pengaturan build bawaan Next.js sudah cukup. Setelah itu setiap push ke `main` otomatis di-deploy.
+5. Jalankan `npm run seed` dari komputer sendiri dengan `.env.local` yang menunjuk ke proyek Supabase yang sama.
 
 Unggahan bank soal dan gambar dikirim langsung dari browser ke Supabase Storage lewat signed upload URL, jadi tidak terkena batas 4,5 MB per permintaan di Vercel. Ekspor juga disimpan di Storage lalu diunduh lewat signed URL.
 

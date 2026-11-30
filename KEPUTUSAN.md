@@ -46,7 +46,7 @@ Hal yang tidak dijelaskan tuntas di spesifikasi, beserta pilihan yang diambil. P
 
 25. Editor tidak punya tambah atau hapus soal karena tidak diminta; soal berasal dari file impor.
 26. Urutan opsi diubah dengan tombol naik dan turun (bisa dengan keyboard), bukan seret.
-27. Di kunci isian, koma memisahkan jawaban yang diterima, jadi jawaban yang mengandung koma hanya bisa ditulis lewat file JSON.
+27. Di kunci isian, titik koma (`;`) memisahkan jawaban yang diterima. Awalnya koma, tetapi koma dipakai di angka desimal (`0,5`), jadi diganti. Di halaman pembahasan, daftar jawaban yang diterima juga dipisah titik koma.
 28. Gambar opsi tidak bisa ditambah dari editor (spesifikasi hanya meminta gambar soal). Gambar opsi yang belum ada tetap bisa diunggah atau dihapus dari bagian Gambar soal.
 29. Mengganti tipe soal: ke isian mengosongkan opsi; dari isian membuat dua opsi kosong; pilihan ganda dari kotak centang mengosongkan kunci jika kuncinya lebih dari satu.
 
@@ -59,4 +59,13 @@ Hal yang tidak dijelaskan tuntas di spesifikasi, beserta pilihan yang diambil. P
 34. Ikon dari Figma digambar ulang dengan `currentColor` agar ikut mode gelap.
 35. Tanggal dan jam ditampilkan dalam zona Asia/Jakarta karena server Vercel memakai UTC.
 36. `cacheComponents` bawaan Next.js 16 dimatikan; semua halaman bergantung pada sesi sehingga dirender per permintaan.
-37. Panduan format ditampilkan sebagai halaman statis `/panduan-format` yang membaca `format-bank-soal.md` saat build.
+37. Panduan format ditampilkan di `/panduan-format` yang membaca `format-bank-soal.md`. Sejak ada cookie tema (butir 41), halaman ini dirender per permintaan; berkasnya tetap ikut dibundel karena terdeteksi output file tracing Next.js.
+
+## Tambahan: matematika, tema, dan progres peserta
+
+38. **Teks matematika.** Selain `$...$` dan `$$...$$`, penanda `\(...\)` dan `\[...\]` juga dikenali, karena hasil olahan AI sering memakainya. Satu ganti baris tepat sebelum atau sesudah rumus blok dibuang, supaya tidak muncul baris kosong ekstra. Di editor, pratinjau rumus kini juga ada untuk opsi dan pembahasan.
+39. **Jawaban isian matematika.** Pencocokan mengabaikan semua spasi (`2x + 1` = `2x+1`) dan menyamakan tanda minus Unicode (`−`, `–`, `—`) dengan `-`. Bentuk lain tidak disamakan otomatis (aplikasi tidak menebak kunci): `0,5` dan `0.5` harus dicantumkan keduanya, karena `1.000` bisa berarti seribu. Percobaan lama tidak terpengaruh karena hasilnya disimpan saat dikumpulkan.
+40. **Papan simbol.** Soal isian (peserta) dan kunci isian (editor) punya 12 tombol: `²` `³` `√` `π` `°` `±` `×` `÷` `≤` `≥` `≠` `∞`. Simbol disisipkan di posisi kursor pada isian yang terakhir difokus. Kunci isian yang ditulis sebagai LaTeX diberi peringatan saat impor.
+41. **Tema.** Tombol Mode terang/gelap ada di sidebar, di menu akun ponsel, dan di halaman Masuk/Daftar. Pilihan disimpan di cookie `jt_tema` selama setahun dan dibaca server, jadi halaman tidak berkedip saat dimuat. Tanpa cookie, tema mengikuti perangkat. Tidak ada pilihan untuk kembali ke "ikuti perangkat" selain menghapus cookie. Halaman tes (mode fokus) tidak diberi tombol tema; pilihan dari halaman lain tetap berlaku di sana. Token warna gelap ditulis dua kali di CSS, bukan dengan `light-dark()`, karena fungsi itu tidak didukung iOS sebelum 17.5.
+42. **Progres peserta.** Admin membuka progres dari daftar Peserta. Halaman itu menampilkan ringkasan (bank dikerjakan, percobaan selesai, rata-rata nilai terbaik, jam terbang), lalu per bank: nilai terbaik dan terakhir, jejak soal, percobaan yang sedang berjalan, dan tabel percobaan. Jawaban per percobaan hanya bisa dilihat setelah dikumpulkan. Membuka halaman progres ikut mengumpulkan percobaan yang waktunya sudah habis, sama seperti saat peserta membuka Beranda.
+43. **Koneksi database.** Sesekali permintaan ke Supabase macet tanpa jawaban (saat diuji, 1 dari 120 permintaan), sehingga peserta tertahan di "Menyimpan…". Karena itu setiap query database diberi batas waktu 10 detik. Query baca diulang sekali. Query tulis tidak diulang (bisa saja sudah tercatat); simpan jawaban sudah punya ulang otomatis di browser. Permintaan yang lambat atau terputus dicatat di log server. Storage tidak dibatasi karena unggahannya bisa besar.

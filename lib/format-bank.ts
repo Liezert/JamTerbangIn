@@ -1,5 +1,6 @@
 // Membaca, memeriksa, dan menulis ulang file bank soal sesuai format-bank-soal.md.
 import JSZip from 'jszip'
+import { adaRumus } from './rumus'
 import { hitungKosong, normalisasi, punyaKunci, type Opsi, type Soal, type Tipe } from './soal'
 
 export const FORMAT = 'jamterbangin.bank-soal'
@@ -184,6 +185,8 @@ function periksaSoal(
   }
   hasil.punya_kunci = punyaKunci(hasil)
   if (!hasil.punya_kunci) peringatan.push(`${id}: belum ada kunci`)
+  if (tipe === 'isian' && (kunci as string[][]).some((d) => Array.isArray(d) && d.some((x) => typeof x === 'string' && adaRumus(x))))
+    peringatan.push(`${id}: kunci isian berisi rumus LaTeX, padahal peserta mengetik teks biasa (misalnya 1/2 atau √2)`)
   return hasil
 }
 

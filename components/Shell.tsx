@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { keluar } from '@/lib/aksi-akun'
 import type { Peran } from '@/lib/peran'
 import { Ikon, type NamaIkon } from './Ikon'
+import { TombolTema } from './TombolTema'
 
 type Nav = { href: string; label: string; ikon: NamaIkon; aktif: (p: string) => boolean }
 
@@ -59,6 +60,7 @@ export function Shell({ peran, username, children }: { peran: Peran; username: s
             </Link>
           ))}
         </nav>
+        <TombolTema penuh className="nav-item tema-sidebar" />
         <div className="akun">
           {avatar}
           <div className="akun-nama">
@@ -78,6 +80,7 @@ export function Shell({ peran, username, children }: { peran: Peran; username: s
               <b>{username}</b>
               <span>{sebutan}</span>
             </div>
+            <TombolTema penuh />
             <TombolKeluar penuh />
           </div>
         </details>

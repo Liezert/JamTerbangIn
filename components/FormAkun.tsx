@@ -5,6 +5,7 @@ import { daftar, masuk } from '@/lib/aksi-akun'
 import { IsianSandi, Kirim } from './Form'
 import { Ikon } from './Ikon'
 import { Wordmark } from './Shell'
+import { TombolTema } from './TombolTema'
 
 export function KerangkaAkun({ children }: { children: ReactNode }) {
   return (
@@ -31,7 +32,10 @@ export function KerangkaAkun({ children }: { children: ReactNode }) {
         </div>
         <p className="catatan">Khusus latihan ujian. Soal dikelola admin, peserta membuat akun sendiri.</p>
       </section>
-      <main className="auth-form">{children}</main>
+      <main className="auth-form">
+        <TombolTema className="btn btn-ikon auth-tema" />
+        {children}
+      </main>
     </div>
   )
 }

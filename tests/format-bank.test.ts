@@ -22,6 +22,15 @@ describe('periksaBank: contoh 6 soal', () => {
     expect(h.bank.soal[4].acak_opsi).toBe(false)
   })
 
+  it('kunci isian berisi LaTeX tetap diterima tetapi diberi peringatan', () => {
+    const data = contohBank()
+    data.soal[2].kunci = [[String.raw`$\frac{16}{2}$`, '8']]
+    const h = periksaBank(data, null)
+    expect(h.ok).toBe(true)
+    if (!h.ok) return
+    expect(h.peringatan).toContain('q003: kunci isian berisi rumus LaTeX, padahal peserta mengetik teks biasa (misalnya 1/2 atau √2)')
+  })
+
   it('ekspor menghasilkan kembali isi yang sama', () => {
     const asli = contohBank()
     const h = periksaBank(asli, null)

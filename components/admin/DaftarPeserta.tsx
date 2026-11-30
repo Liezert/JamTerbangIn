@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useRef, useState, useTransition } from 'react'
 import { aturUlangSandi, hapusPeserta } from '@/lib/aksi-admin'
 import { relatif, tanggal } from '@/lib/format'
@@ -82,13 +83,16 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
                       <span className="avatar" style={{ width: 32, height: 32, fontSize: 13 }}>
                         {b.username[0]}
                       </span>
-                      <b>{b.username}</b>
+                      <Link href={`/admin/peserta/${b.id}`}>{b.username}</Link>
                     </div>
                   </td>
                   <td className="mono">{tanggal(b.created_at)}</td>
                   <td className="mono">{b.percobaan}</td>
                   <td className="redup">{b.terakhir ? relatif(b.terakhir, kini) : 'Belum pernah'}</td>
                   <td className="aksi">
+                    <Link href={`/admin/peserta/${b.id}`} className="btn btn-hantu">
+                      Lihat progres
+                    </Link>
                     <button type="button" className="btn btn-hantu" onClick={() => buka({ jenis: 'sandi', akun: b })}>
                       Atur ulang kata sandi
                     </button>

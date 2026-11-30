@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { MulaiTes } from '@/components/Form'
+import { JejakSoal } from '@/components/JejakSoal'
 import { db, pasti, semua } from '@/lib/db'
 import { durasi } from '@/lib/format'
 import { ringkas, riwayatTerakhir, selesaikanKedaluwarsa, type Percobaan } from '@/lib/percobaan'
 import { halamanUntuk } from '@/lib/sesi'
+import type { Hasil } from '@/lib/soal'
 
 export const metadata: Metadata = { title: 'Beranda' }
 
@@ -45,7 +47,7 @@ export default async function Beranda() {
   const terakhir = [...percobaan].reverse().find((a) => perBank.has(a.bank_id))
   const sorot = terakhir ? banks.find((b) => b.id === terakhir.bank_id)! : null
 
-  let jejak: { id: string; hasil?: string }[] = []
+  let jejak: { id: string; hasil?: Hasil }[] = []
   if (sorot) {
     const [soal, riwayat] = await Promise.all([
       semua<{ id: string }>((a, b) =>
@@ -55,9 +57,7 @@ export default async function Beranda() {
     ])
     jejak = soal.map((q) => ({ id: q.id, hasil: riwayat.get(q.id) }))
   }
-  const benar = jejak.filter((j) => j.hasil === 'benar').length
   const belum = jejak.filter((j) => !j.hasil).length
-  const salah = jejak.length - benar - belum
 
   return (
     <>
@@ -109,25 +109,7 @@ export default async function Beranda() {
                   )}
                 </div>
               </div>
-              <div className="jejak">
-                <h3 style={{ fontSize: 16, fontWeight: 700 }}>Jejak {jejak.length} soal</h3>
-                <div className="jejak-garis" role="img" aria-label={`${benar} benar terakhir, ${salah} salah atau kosong terakhir, ${belum} belum muncul`}>
-                  {jejak.map((j) => (
-                    <i key={j.id} className={j.hasil === 'benar' ? 'jg-benar' : j.hasil ? 'jg-salah' : undefined} />
-                  ))}
-                </div>
-                <div className="legenda">
-                  <span>
-                    <i className="jg-benar" /> Benar terakhir {benar}
-                  </span>
-                  <span>
-                    <i className="jg-salah" /> Salah terakhir {salah}
-                  </span>
-                  <span>
-                    <i /> Belum muncul {belum}
-                  </span>
-                </div>
-              </div>
+              <JejakSoal jejak={jejak} />
             </section>
           )
         })()}

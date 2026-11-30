@@ -32,7 +32,13 @@ export const TIPE: Record<Tipe, string> = {
 
 export const POLA_KOSONG = /_{3,}/g
 export const hitungKosong = (teks: string) => (teks.match(POLA_KOSONG) ?? []).length
-export const normalisasi = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+/** Untuk mencocokkan isian: huruf besar kecil dan spasi diabaikan, tanda minus Unicode (−, –, —) dianggap "-". */
+export const normalisasi = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[−‒–—]/g, '-')
+
 export const huruf = (i: number) => String.fromCharCode(65 + i)
 
 type IsiKunci = Pick<Soal, 'tipe' | 'pertanyaan' | 'opsi' | 'kunci'>

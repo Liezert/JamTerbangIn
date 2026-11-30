@@ -7,6 +7,7 @@ import { huruf, type Jawaban, type SoalPublik } from '@/lib/soal'
 import { tunggu } from '@/lib/unggah'
 import { GambarSoal } from './GambarSoal'
 import { Ikon } from './Ikon'
+import { PapanSimbol } from './PapanSimbol'
 import { Wordmark } from './Shell'
 import { Teks } from './Teks'
 
@@ -321,7 +322,7 @@ export function Ujian(p: {
           <Teks isi={soal.pertanyaan} className="pertanyaan" nomorKosong={soal.tipe === 'isian'} />
           <GambarSoal gambar={soal.gambar} />
           {soal.tipe === 'isian' ? (
-            <div className="tumpuk">
+            <PapanSimbol key={soal.id}>
               {Array.from({ length: soal.jumlahKosong }, (_, k) => {
                 const nilai = Array.isArray(isiIni.jawaban) ? (isiIni.jawaban[k] ?? '') : ''
                 return (
@@ -353,7 +354,7 @@ export function Ujian(p: {
                   </div>
                 )
               })}
-            </div>
+            </PapanSimbol>
           ) : (
             <div className="opsi-daftar" role="group" aria-labelledby="judul-soal">
               {soal.tipe === 'kotak_centang' && <p className="kecil redup">Pilih semua jawaban yang benar.</p>}

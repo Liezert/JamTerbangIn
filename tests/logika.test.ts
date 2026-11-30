@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cekPeran, halamanAwal, type Sesi } from '../lib/peran'
+import { pecahRumus } from '../lib/rumus'
 import { hitungNilai, jawabanSah, nilaiJawaban, punyaKunci, soalPublik, type Hasil, type Soal } from '../lib/soal'
 import { undiSoal } from '../lib/undian'
 
@@ -23,12 +24,18 @@ describe('penilaian', () => {
     expect(nilaiJawaban(kc, [])).toBe('kosong')
   })
 
-  it('isian dicocokkan setelah trim, huruf kecil, dan spasi ganda dirapikan', () => {
+  it('isian dicocokkan tanpa membedakan huruf besar kecil dan spasi', () => {
     expect(nilaiJawaban(isian, ['  BANDUNG ', 'SBY'])).toBe('benar')
     expect(nilaiJawaban({ ...isian, kunci: [['kota  baru'], ['x']] }, ['Kota   Baru', 'x'])).toBe('benar')
     expect(nilaiJawaban(isian, ['Bandung', 'Malang'])).toBe('salah')
     expect(nilaiJawaban(isian, ['Bandung', ''])).toBe('salah')
     expect(nilaiJawaban(isian, ['', '  '])).toBe('kosong')
+  })
+
+  it('isian matematika: spasi dan tanda minus Unicode tidak berpengaruh, bentuk lain tidak ditebak', () => {
+    const mtk = { tipe: 'isian' as const, pertanyaan: 'x = ___', opsi: [], kunci: [['2x+1', '-3', '√2', '0,5']] }
+    for (const j of ['2X + 1', ' 2 x+1 ', '−3', '– 3', '√ 2', '0,5']) expect(nilaiJawaban(mtk, [j])).toBe('benar')
+    for (const j of ['2x+2', '3', '0.5', 'akar 2', '1/2']) expect(nilaiJawaban(mtk, [j])).toBe('salah')
   })
 
   it('nilai = round(benar / jumlah soal x 100)', () => {
@@ -142,5 +149,42 @@ describe('data soal untuk peserta', () => {
     expect(Object.keys(p)).not.toContain('pembahasan')
     expect(p.opsi.map((o) => o.id)).toEqual(['d', 'c', 'b', 'a'])
     expect(p.gambar).toEqual([{ url: 'https://cdn/b/1.png' }, { url: null }])
+  })
+})
+
+describe('rumus', () => {
+  it('mengenali $...$, $$...$$, \\(...\\), dan \\[...\\]', () => {
+    expect(pecahRumus(String.raw`Nilai $x^2$ dan \(\frac{1}{2}\) lalu $$a+b$$ serta \[\sqrt{2}\].`)).toEqual([
+      { teks: 'Nilai ' },
+      { rumus: 'x^2', blok: false },
+      { teks: ' dan ' },
+      { rumus: String.raw`\frac{1}{2}`, blok: false },
+      { teks: ' lalu ' },
+      { rumus: 'a+b', blok: true },
+      { teks: ' serta ' },
+      { rumus: String.raw`\sqrt{2}`, blok: true },
+      { teks: '.' },
+    ])
+  })
+
+  it('\\$ tetap dolar biasa dan teks tanpa rumus utuh', () => {
+    expect(pecahRumus(String.raw`Harga \$5 dan \$7`)).toEqual([{ teks: 'Harga $5 dan $7' }])
+    expect(pecahRumus('Ibu kota ___.')).toEqual([{ teks: 'Ibu kota ___.' }])
+  })
+
+  it('rumus di baris sendiri boleh lebih dari satu baris', () => {
+    const sistem = String.raw`\begin{cases} x=1 \\` + '\n' + String.raw` y=2 \end{cases}`
+    expect(pecahRumus(`$$${sistem}$$`)).toEqual([{ rumus: sistem, blok: true }])
+  })
+})
+
+describe('rumus blok dan ganti baris', () => {
+  it('satu ganti baris di sekitar rumus blok tidak menjadi baris kosong', () => {
+    expect(pecahRumus('Sistem:\n$$x=1$$\nJadi x = 1.')).toEqual([
+      { teks: 'Sistem:' },
+      { rumus: 'x=1', blok: true },
+      { teks: 'Jadi x = 1.' },
+    ])
+    expect(pecahRumus('a\n$x$\nb')).toEqual([{ teks: 'a\n' }, { rumus: 'x', blok: false }, { teks: '\nb' }])
   })
 })

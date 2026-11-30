@@ -16,11 +16,34 @@
   --danger-soft: #fcebea;
   --bayang: 0 16px 48px rgb(14 26 43 / 0.2);
   --tirai: rgb(13 17 23 / 0.62);
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
+/* Tema gelap: dipilih lewat tombol tema, atau mengikuti perangkat selama belum memilih.
+   Token ditulis dua kali karena aturan dalam @media tidak bisa digabung dengan selektor biasa. */
+:root[data-tema='gelap'] {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-2: #1d232c;
+  --ink: #e8edf3;
+  --muted: #9aa5b4;
+  --line: #2a323d;
+  --accent: #7c9cff;
+  --on-accent: #0d1117;
+  --accent-soft: #1c2742;
+  --beacon: #ff8a4c;
+  --beacon-soft: #3a2418;
+  --success: #4fd1a1;
+  --success-soft: #14302a;
+  --danger: #ff8178;
+  --danger-soft: #3a1e1c;
+  --bayang: 0 16px 48px rgb(0 0 0 / 0.55);
+  --tirai: rgb(0 0 0 / 0.7);
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema='terang']) {
+    color-scheme: dark;
     --bg: #0d1117;
     --surface: #161b22;
     --surface-2: #1d232c;
@@ -38,6 +61,25 @@
     --danger-soft: #3a1e1c;
     --bayang: 0 16px 48px rgb(0 0 0 / 0.55);
     --tirai: rgb(0 0 0 / 0.7);
+  }
+}
+
+/* Tombol tema menampilkan label untuk tema yang sedang tidak tampil. */
+.saat-gelap {
+  display: none !important;
+}
+:root[data-tema='gelap'] .saat-terang {
+  display: none !important;
+}
+:root[data-tema='gelap'] .saat-gelap {
+  display: inline-flex !important;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema='terang']) .saat-terang {
+    display: none !important;
+  }
+  :root:not([data-tema='terang']) .saat-gelap {
+    display: inline-flex !important;
   }
 }
 
@@ -468,6 +510,21 @@ select.input {
   text-decoration: none;
   background: var(--surface-2);
 }
+/* Tombol tema di sidebar tampil seperti item navigasi, tepat di atas kartu akun. */
+.tema-sidebar {
+  margin-top: auto;
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+.tema-sidebar + .akun {
+  margin-top: 4px;
+}
+.tema-sidebar .label-tema {
+  gap: 12px;
+}
 .nav-item svg {
   color: var(--muted);
 }
@@ -700,6 +757,12 @@ select.input {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  position: relative;
+}
+.auth-tema {
+  position: absolute;
+  top: 16px;
+  right: 16px;
 }
 .auth-form form,
 .auth-form .tumpuk {
@@ -1848,6 +1911,22 @@ dialog.lembar {
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 15px;
+}
+.papan-simbol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.papan-simbol .btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 17px;
+}
+.label-tema {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .pengaturan {
   padding: 24px;

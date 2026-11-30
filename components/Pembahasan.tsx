@@ -33,7 +33,7 @@ const CHIP: Record<Hasil, [string, string]> = {
   kosong: ['chip chip-netral', 'Kosong'],
 }
 
-export function Pembahasan({ item }: { item: ItemPembahasan[] }) {
+export function Pembahasan({ item, labelJawaban = 'Jawabanmu' }: { item: ItemPembahasan[]; labelJawaban?: string }) {
   const [saring, setSaring] = useState<Saring>('semua')
   const cocok = (i: ItemPembahasan, s: Saring) => s === 'semua' || (s === 'ragu' ? i.ragu : i.hasil === s)
   const tampil = item.filter((i) => cocok(i, saring))
@@ -74,7 +74,7 @@ export function Pembahasan({ item }: { item: ItemPembahasan[] }) {
                   <span className="isi">
                     <b>{b.jawaban || 'Tidak diisi'}</b>
                     <br />
-                    <span className="kecil">Jawaban benar: {b.diterima.join(', ')}</span>
+                    <span className="kecil">Jawaban benar: {b.diterima.join('; ')}</span>
                   </span>
                 </div>
               ))}
@@ -90,7 +90,7 @@ export function Pembahasan({ item }: { item: ItemPembahasan[] }) {
                   </span>
                   {(o.dipilih || o.kunci) && (
                     <span className="kecil" style={{ fontWeight: 600 }}>
-                      {[o.dipilih && 'Jawabanmu', o.kunci && 'Jawaban benar'].filter(Boolean).join(', ')}
+                      {[o.dipilih && labelJawaban, o.kunci && 'Jawaban benar'].filter(Boolean).join(', ')}
                     </span>
                   )}
                 </div>

@@ -53,7 +53,11 @@ Aplikasi memeriksa seluruh isi file sebelum menyimpan. Jika ada satu saja kesala
 | `kotak_centang` | Daftar id opsi yang benar, minimal satu. | `["a", "c"]` |
 | `isian` | Satu daftar jawaban yang diterima untuk setiap `___`, berurutan. | `[["8", "delapan"], ["x"]]` |
 
-Jawaban isian dibandingkan setelah spasi di awal dan akhir dibuang, huruf dijadikan kecil, dan spasi ganda dirapikan.
+Jawaban isian dibandingkan tanpa membedakan huruf besar kecil dan tanpa spasi sama sekali, jadi `2x + 1` sama dengan `2X+1`. Tanda minus Unicode (`−`, `–`, `—`) dianggap sama dengan `-`. Di luar itu aplikasi tidak menebak kesetaraan, jadi:
+
+- Tulis kunci isian sebagai teks yang diketik peserta, bukan LaTeX: `"1/2"` atau `"√2"`, bukan `"$\\frac{1}{2}$"`. Kunci berisi LaTeX tetap diterima, tetapi diberi peringatan.
+- Cantumkan setiap bentuk yang dianggap benar sebagai jawaban terpisah, misalnya `["0,5", "0.5", "1/2"]` atau `["√2", "akar 2"]`. Desimal koma dan titik tidak disamakan otomatis, karena `1.000` bisa berarti seribu.
+- Saat mengerjakan soal isian, peserta mendapat tombol simbol `²` `³` `√` `π` `°` `±` `×` `÷` `≤` `≥` `≠` `∞`, jadi kunci boleh memakai simbol itu.
 
 ### Soal tanpa kunci dan gambar yang belum ada
 
@@ -64,7 +68,28 @@ Jawaban isian dibandingkan setelah spasi di awal dan akhir dibuang, huruf dijadi
 
 ## Rumus
 
-Tulis rumus dengan LaTeX: `$...$` untuk rumus di dalam kalimat, `$$...$$` untuk rumus di baris sendiri. Tulis `\$` untuk tanda dolar biasa. Di dalam JSON, garis miring terbalik ditulis dua kali, misalnya `"$\\frac{1}{2}$"`.
+Rumus ditulis dengan LaTeX di `konteks`, `pertanyaan`, teks opsi, dan `pembahasan`:
+
+- Rumus di dalam kalimat: `$...$` atau `\(...\)`.
+- Rumus di baris sendiri: `$$...$$` atau `\[...\]`.
+- Tulis `\$` untuk tanda dolar biasa.
+- Ganti baris (`\n`) ditampilkan apa adanya, jadi langkah pembahasan bisa ditulis per baris.
+- Di dalam JSON, garis miring terbalik ditulis dua kali, misalnya `"$\\frac{1}{2}$"` atau `"\\(\\sqrt{2}\\)"`.
+
+Notasi yang umum di soal matematika (tulis seperti ini di dalam penanda rumus):
+
+| Notasi | LaTeX |
+| --- | --- |
+| Pecahan | `\frac{a}{b}` |
+| Pangkat dan indeks | `x^{2}`, `x_{1}` |
+| Akar | `\sqrt{x}`, `\sqrt[3]{x}` |
+| Simbol | `\pi`, `\theta`, `\le`, `\ge`, `\ne`, `\times`, `\div`, `\pm`, `\infty` |
+| Sudut | `90^\circ` |
+| Trigonometri dan logaritma | `\sin x`, `\cos^2 x`, `{}^{2}\log 8` |
+| Limit dan integral | `\lim_{x \to 0}`, `\int_0^1 x\,dx` |
+| Vektor | `\vec{AB}` |
+| Matriks | `\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}` |
+| Sistem persamaan | `\begin{cases} x + y = 3 \\ x - y = 1 \end{cases}` |
 
 ## Kesalahan yang membuat file ditolak
 

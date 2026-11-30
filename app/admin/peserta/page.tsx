@@ -25,7 +25,7 @@ export default async function Peserta() {
       <div className="kepala">
         <div>
           <h1>Peserta</h1>
-          <p>Akun yang mendaftar sendiri. Atur ulang kata sandi jika peserta lupa, atau hapus akun yang tidak dipakai.</p>
+          <p>Akun yang mendaftar sendiri. Buka progres untuk melihat nilai dan jawaban tiap percobaan, atur ulang kata sandi jika peserta lupa, atau hapus akun yang tidak dipakai.</p>
         </div>
       </div>
       <DaftarPeserta baris={baris} kini={kini()} />

@@ -5,43 +5,49 @@ import { useRouter } from 'next/navigation'
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react'
 import { hapusBank, hapusGambar, siapkanUnggah, simpanPengaturan, simpanSoal, tambahGambar, ubahStatus } from '@/lib/aksi-admin'
 import { duaDigit } from '@/lib/format'
+import { adaRumus } from '@/lib/rumus'
 import type { Bank } from '@/lib/percobaan'
 import { hitungKosong, huruf, punyaKunci, TIPE, type Opsi, type Soal, type Tipe } from '@/lib/soal'
 import { PesanGalat, pesanDari, tunggu, unggahLangsung } from '@/lib/unggah'
 import { Kirim } from '../Form'
 import { Ikon } from '../Ikon'
+import { PapanSimbol } from '../PapanSimbol'
 import { Teks } from '../Teks'
 import { ChipStatus } from './DaftarBank'
 
 type Simpan = 'menyimpan' | 'tersimpan' | 'gagal'
 
 function IsianKunci({ jumlah, kunci, onUbah }: { jumlah: number; kunci: string[][]; onUbah: (k: string[][]) => void }) {
-  // Teks mentah disimpan terpisah agar koma bisa diketik; kunci diurai dari teks ini.
-  const [mentah, setMentah] = useState(() => Array.from({ length: jumlah }, (_, i) => (kunci[i] ?? []).join(', ')))
+  // Teks mentah disimpan terpisah agar pemisah bisa diketik; kunci diurai dari teks ini.
+  // Pemisahnya titik koma, karena koma dipakai di angka desimal (0,5).
+  const [mentah, setMentah] = useState(() => Array.from({ length: jumlah }, (_, i) => (kunci[i] ?? []).join('; ')))
   return (
-    <div className="tumpuk">
-      {mentah.map((m, i) => (
-        <div key={i}>
-          <label className="label" htmlFor={`kunci-isian-${i}`}>
-            Jawaban bagian ({i + 1})
-          </label>
-          <input
-            id={`kunci-isian-${i}`}
-            className="input"
-            value={m}
-            placeholder="Contoh: 8, delapan"
-            onChange={(e) => {
-              const baru = mentah.map((x, k) => (k === i ? e.target.value : x))
-              setMentah(baru)
-              onUbah(baru.map((x) => x.split(',').map((y) => y.trim()).filter(Boolean)))
-            }}
-          />
-        </div>
-      ))}
+    <>
+      <PapanSimbol>
+        {mentah.map((m, i) => (
+          <div key={i}>
+            <label className="label" htmlFor={`kunci-isian-${i}`}>
+              Jawaban bagian ({i + 1})
+            </label>
+            <input
+              id={`kunci-isian-${i}`}
+              className="input"
+              value={m}
+              placeholder="Contoh: 8; delapan"
+              onChange={(e) => {
+                const baru = mentah.map((x, k) => (k === i ? e.target.value : x))
+                setMentah(baru)
+                onUbah(baru.map((x) => x.split(';').map((y) => y.trim()).filter(Boolean)))
+              }}
+            />
+          </div>
+        ))}
+      </PapanSimbol>
       <p className="bantuan" style={{ marginTop: 0 }}>
-        Pisahkan beberapa jawaban yang diterima dengan koma. Huruf besar kecil dan spasi berlebih diabaikan saat menilai.
+        Pisahkan beberapa jawaban yang diterima dengan titik koma (;). Huruf besar kecil dan spasi diabaikan saat menilai. Tulis jawaban seperti
+        yang diketik peserta (misalnya 2x+1 atau √2), bukan LaTeX. Untuk angka desimal, cantumkan kedua bentuknya: 0,5; 0.5.
       </p>
-    </div>
+    </>
   )
 }
 
@@ -419,9 +425,10 @@ export function Editor({ bank, soal: awal, urlDasar }: { bank: Bank; soal: Soal[
                   onChange={(e) => ubahPertanyaan(e.target.value)}
                 />
                 <p className="bantuan" id="bantuan-pertanyaan">
-                  {q.tipe === 'isian' ? 'Tulis ___ (tiga garis bawah) untuk setiap bagian kosong. ' : ''}Rumus ditulis dengan LaTeX di antara tanda $.
+                  {q.tipe === 'isian' ? 'Tulis ___ (tiga garis bawah) untuk setiap bagian kosong. ' : ''}Rumus ditulis dengan LaTeX di antara
+                  tanda $...$ atau \(...\); rumus di baris sendiri dengan $$...$$ atau \[...\].
                 </p>
-                {/\$/.test(q.pertanyaan + (q.konteks ?? '')) && (
+                {(adaRumus(q.pertanyaan) || adaRumus(q.konteks)) && (
                   <div className="pratinjau" style={{ marginTop: 8 }}>
                     <span className="kecil redup">Pratinjau</span>
                     {q.konteks && <Teks isi={q.konteks} />}
@@ -607,6 +614,17 @@ export function Editor({ bank, soal: awal, urlDasar }: { bank: Bank; soal: Soal[
                   >
                     <Ikon n="tambah" /> {q.opsi.length >= 5 ? 'Maksimal 5 opsi' : 'Tambah opsi'}
                   </button>
+                  {q.opsi.some((o) => adaRumus(o.teks)) && (
+                    <div className="pratinjau">
+                      <span className="kecil redup">Pratinjau opsi</span>
+                      {q.opsi.map((o, k) => (
+                        <div key={o.id} style={{ display: 'flex', gap: 8 }}>
+                          <b>{huruf(k)}.</b>
+                          <Teks isi={o.teks} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div className="kotak-saklar">
                     <label htmlFor="acak-opsi">
                       <b>Acak urutan opsi</b>
@@ -636,6 +654,12 @@ export function Editor({ bank, soal: awal, urlDasar }: { bank: Bank; soal: Soal[
                   value={q.pembahasan ?? ''}
                   onChange={(e) => ubah(q.id, { pembahasan: e.target.value })}
                 />
+                {adaRumus(q.pembahasan) && (
+                  <div className="pratinjau" style={{ marginTop: 8 }}>
+                    <span className="kecil redup">Pratinjau</span>
+                    <Teks isi={q.pembahasan!} />
+                  </div>
+                )}
               </div>
 
               <div className="soal-bawah" style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>

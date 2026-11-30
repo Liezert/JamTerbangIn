@@ -1,6 +1,7 @@
 import 'server-only'
-import { db, pasti, semua } from './db'
-import { hitungNilai, nilaiJawaban, type Hasil, type Jawaban, type Soal } from './soal'
+import type { ItemPembahasan } from '@/components/Pembahasan'
+import { db, pasti, semua, urlGambar } from './db'
+import { hitungNilai, huruf, nilaiJawaban, normalisasi, soalPublik, type Hasil, type Jawaban, type Soal } from './soal'
 
 export type Percobaan = {
   id: string
@@ -126,4 +127,50 @@ export function ringkas<T extends RingkasMasuk>(daftar: T[]) {
     terakhir: selesai.at(-1) ?? null,
     nomorBerikutnya: daftar.length + 1,
   }
+}
+
+type BarisJawaban = { question_id: string; jawaban: Jawaban; ragu: boolean; hasil: Hasil | null }
+
+export const jawabanPercobaan = (attemptId: string) =>
+  db()
+    .from('answers')
+    .select('question_id,jawaban,ragu,hasil')
+    .eq('attempt_id', attemptId)
+    .limit(1000)
+    .then((r) => pasti<BarisJawaban[]>(r))
+
+/** Pembahasan per soal, dengan urutan soal dan opsi yang sama seperti saat peserta mengerjakan. */
+export function itemPembahasan(a: Pick<Percobaan, 'urutan_soal' | 'urutan_opsi'>, soal: Soal[], jawaban: BarisJawaban[]): ItemPembahasan[] {
+  const petaSoal = new Map(soal.map((q) => [q.id, q]))
+  const petaJawaban = new Map(jawaban.map((j) => [j.question_id, j]))
+  return a.urutan_soal
+    .filter((qid) => petaSoal.has(qid))
+    .map((qid, i) => {
+      const q = petaSoal.get(qid)!
+      const j = petaJawaban.get(qid)
+      const p = soalPublik(q, a.urutan_opsi[qid], urlGambar)
+      const dipilih = new Set(Array.isArray(j?.jawaban) ? j.jawaban : j?.jawaban ? [j.jawaban] : [])
+      const kunci = new Set(q.tipe === 'isian' ? [] : (q.kunci as string[]))
+      const isi = Array.isArray(j?.jawaban) ? j.jawaban : []
+      return {
+        id: q.id,
+        nomor: i + 1,
+        tipe: q.tipe,
+        konteks: q.konteks,
+        pertanyaan: q.pertanyaan,
+        gambar: p.gambar,
+        opsi: p.opsi.map((o, k) => ({ ...o, huruf: huruf(k), dipilih: dipilih.has(o.id), kunci: kunci.has(o.id) })),
+        isian:
+          q.tipe === 'isian'
+            ? (q.kunci as string[][]).map((d, k) => ({
+                jawaban: isi[k] ?? '',
+                diterima: d,
+                cocok: d.some((x) => normalisasi(x) === normalisasi(isi[k] ?? '')),
+              }))
+            : [],
+        hasil: j?.hasil ?? 'kosong',
+        ragu: j?.ragu ?? false,
+        pembahasan: q.pembahasan,
+      }
+    })
 }
