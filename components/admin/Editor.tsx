@@ -264,17 +264,37 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
           <button type="button" className="btn btn-sekunder" aria-expanded={buka} aria-controls="pengaturan-bank" onClick={() => setBuka(!buka)}>
             Pengaturan
           </button>
-          <a
-            href={`/admin/bank/${bank.id}/ekspor`}
-            className="btn btn-sekunder"
-            onClick={async (e) => {
-              e.preventDefault()
-              await kirimSemua()
-              window.open(`/admin/bank/${bank.id}/ekspor`, '_self')
-            }}
-          >
-            <Ikon n="unduh" /> Ekspor file
-          </a>
+          <details className="konfirmasi menu-ekspor">
+            <summary className="btn btn-sekunder">
+              <Ikon n="unduh" /> Ekspor
+            </summary>
+            <div className="kartu kartu-isi">
+              <a
+                href={`/admin/bank/${bank.id}/ekspor`}
+                onClick={async (e) => {
+                  e.preventDefault()
+                  await kirimSemua()
+                  window.open(`/admin/bank/${bank.id}/ekspor`, '_self')
+                }}
+              >
+                <b>Data mentah (.json/.zip)</b>
+                <span className="kecil redup">Format bank soal, untuk diimpor ulang atau dicadangkan.</span>
+              </a>
+              <a
+                href={`/cetak/${bank.id}`}
+                target="_blank"
+                rel="noopener"
+                onClick={async (e) => {
+                  e.preventDefault()
+                  await kirimSemua()
+                  window.open(`/cetak/${bank.id}`, '_blank', 'noopener')
+                }}
+              >
+                <b>PDF untuk dibaca atau dicetak</b>
+                <span className="kecil redup">Konteks, soal, opsi, kunci jawaban, pembahasan, dan lampiran gambar.</span>
+              </a>
+            </div>
+          </details>
           {bank.status === 'draf' ? (
             <button
               type="button"

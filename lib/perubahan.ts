@@ -4,6 +4,14 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 export const PERUBAHAN: Perubahan[] = [
   {
     tanggal: '2026-11-30',
+    judul: 'Ekspor PDF dan pratinjau kiriman relawan',
+    isi: [
+      'Admin bisa mengekspor bank soal sebagai data mentah (.json/.zip) atau sebagai PDF berisi konteks, soal, opsi, kunci jawaban, pembahasan, dan lampiran gambar.',
+      'Sebelum mengirim bahan soal, relawan bisa melihat nama, ukuran, dan pratinjau setiap berkas, membuka gambar atau PDF lebih besar, dan menghapus berkas yang salah pilih.',
+    ],
+  },
+  {
+    tanggal: '2026-11-30',
     judul: 'Mata pelajaran segera hadir dan relawan soal',
     isi: [
       'Bagian "Segera hadir" di Beranda: mata pelajaran yang sedang disiapkan, dan siapa pun bisa ikut mengirim bahan soal (PDF, Word, atau screenshot).',

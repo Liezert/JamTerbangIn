@@ -2404,3 +2404,185 @@ dialog.lembar {
   box-shadow: var(--bayang);
   padding: 16px;
 }
+.menu-ekspor > .kartu {
+  width: min(340px, 85vw);
+  gap: 4px;
+  padding: 8px;
+}
+.menu-ekspor a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-weight: 400;
+}
+.menu-ekspor a:hover {
+  background: var(--surface-2);
+  text-decoration: none;
+}
+
+/* Versi cetak bank soal (disimpan sebagai PDF lewat dialog cetak browser) */
+.halaman-cetak {
+  max-width: 820px;
+}
+.alat-cetak {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.alat-cetak-bantuan {
+  margin-top: -12px;
+  text-align: right;
+}
+.kepala-cetak h1 {
+  font-size: 26px;
+  font-weight: 800;
+}
+.soal-cetak {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  break-inside: avoid;
+}
+.soal-cetak-atas {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.lampiran-cetak {
+  margin: 0;
+}
+.lampiran-cetak img,
+.opsi-cetak img {
+  display: block;
+  max-width: 100%;
+  max-height: 280px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-top: 6px;
+  background: #fff;
+}
+.opsi-cetak {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.opsi-cetak li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.opsi-cetak li > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.opsi-cetak li.kunci {
+  background: var(--success-soft);
+  font-weight: 600;
+}
+.tanda-kunci {
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 6px;
+}
+.kunci-cetak {
+  margin: 0;
+}
+@page {
+  margin: 16mm 14mm;
+}
+@media print {
+  /* Selalu terang saat dicetak, apa pun tema yang sedang dipakai. */
+  :root,
+  :root[data-tema='gelap'],
+  :root:not([data-tema='terang']) {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f2f3f5;
+    --ink: #000000;
+    --muted: #444b55;
+    --line: #c9ced6;
+    --success-soft: #e5f5ee;
+  }
+  .alat-cetak,
+  .alat-cetak-bantuan {
+    display: none !important;
+  }
+  .halaman-cetak {
+    max-width: none;
+    padding: 0;
+  }
+  body {
+    font-size: 12pt;
+  }
+}
+
+/* Pratinjau berkas relawan sebelum dikirim */
+.pilih-berkas {
+  cursor: pointer;
+}
+.pilih-berkas:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pratinjau-berkas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.pratinjau-berkas li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.pratinjau-berkas li.bermasalah {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.gambar-kecil {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.jenis-berkas {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.info-berkas {
+  flex: 1;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+}
+.info-berkas b {
+  overflow-wrap: anywhere;
+}
+.info-berkas .galat-teks {
+  margin-top: 2px;
+}
