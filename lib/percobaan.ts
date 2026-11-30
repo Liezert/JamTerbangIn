@@ -28,6 +28,7 @@ export type Bank = {
   nama_file_sumber: string | null
   jumlah_soal_per_tes: number
   durasi_menit: number
+  papan_simbol: boolean
   created_at: string
   updated_at: string
 }

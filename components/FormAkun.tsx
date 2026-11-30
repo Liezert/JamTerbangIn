@@ -30,7 +30,9 @@ export function KerangkaAkun({ children }: { children: ReactNode }) {
             </li>
           </ol>
         </div>
-        <p className="catatan">Khusus latihan ujian. Soal dikelola admin, peserta membuat akun sendiri.</p>
+        <p className="catatan">
+          Khusus latihan ujian. Soal dikelola admin, peserta membuat akun sendiri. <Link href="/perubahan">Catatan perubahan</Link>
+        </p>
       </section>
       <main className="auth-form">
         <TombolTema className="btn btn-ikon auth-tema" />

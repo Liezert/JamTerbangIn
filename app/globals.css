@@ -526,6 +526,12 @@ select.input {
   cursor: pointer;
   text-align: left;
 }
+.bawah-sidebar {
+  margin-top: auto;
+}
+.bawah-sidebar + .tema-sidebar {
+  margin-top: 0;
+}
 .tema-sidebar + .akun {
   margin-top: 4px;
 }
@@ -2267,4 +2273,134 @@ dialog.lembar {
   .banding-kunci dd {
     margin-bottom: 6px;
   }
+}
+
+/* Sakelar pilihan berbentuk kotak centang dengan penjelasan */
+.pilihan-saklar {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  cursor: pointer;
+  min-height: 44px;
+}
+.pilihan-saklar input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Halaman tanpa kerangka (catatan perubahan) */
+.halaman-lepas {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px 16px 64px;
+  display: grid;
+  gap: 20px;
+}
+.halaman-lepas-atas {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.daftar-perubahan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.daftar-perubahan ul {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+/* Segera hadir dan relawan */
+.petunjuk {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+}
+.daftar-kiriman {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.daftar-kiriman li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  border-top: 1px solid var(--line);
+}
+.daftar-kiriman li > span:first-child {
+  flex: 1;
+}
+.nama-berkas-kiriman {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.daftar-segera {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.daftar-segera li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+}
+.daftar-segera li > div {
+  flex: 1;
+  min-width: 200px;
+}
+.relawan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.relawan li a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 22px;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.relawan .avatar {
+  width: 32px;
+  height: 32px;
+}
+.konfirmasi {
+  position: relative;
+}
+.konfirmasi summary {
+  list-style: none;
+}
+.konfirmasi summary::-webkit-details-marker {
+  display: none;
+}
+.konfirmasi > .kartu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  width: min(320px, 80vw);
+  box-shadow: var(--bayang);
+  padding: 16px;
 }

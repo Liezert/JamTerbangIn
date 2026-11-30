@@ -1,10 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { MulaiTes } from '@/components/Form'
 import { JejakSoal } from '@/components/JejakSoal'
 import { db, pasti, semua } from '@/lib/db'
 import { durasi } from '@/lib/format'
 import { ringkas, riwayatTerakhir, selesaikanKedaluwarsa, type Percobaan } from '@/lib/percobaan'
+import { STATUS_RENCANA } from '@/lib/relawan'
+import { rencanaBerjalan } from '@/lib/relawan-server'
 import { halamanUntuk } from '@/lib/sesi'
 import type { Hasil } from '@/lib/soal'
 
@@ -20,13 +21,18 @@ function TombolBank({ bank, r, kelas, pendek }: { bank: BankSiap; r: Ringkasan; 
         {pendek ? 'Lanjutkan' : `Lanjutkan percobaan ke-${r.aktif.nomor_percobaan}`}
       </Link>
     )
-  return <MulaiTes bankId={bank.id} className={kelas} label={pendek || !r.jumlah ? 'Mulai tes' : `Mulai percobaan ke-${r.nomorBerikutnya}`} />
+  // Sebelum mulai, peserta melihat pratinjau ujian (jumlah soal, durasi, relawan penyusun).
+  return (
+    <Link href={`/ujian/${bank.id}`} className={kelas}>
+      {pendek || !r.jumlah ? 'Mulai tes' : `Mulai percobaan ke-${r.nomorBerikutnya}`}
+    </Link>
+  )
 }
 
 export default async function Beranda() {
   const s = await halamanUntuk('peserta')
   await selesaikanKedaluwarsa(s.id)
-  const [banks, percobaan] = await Promise.all([
+  const [banks, percobaan, segera] = await Promise.all([
     db()
       .from('bank_ringkas')
       .select('id,judul,mapel,jumlah_soal_per_tes,jumlah_berkunci')
@@ -42,6 +48,7 @@ export default async function Beranda() {
         .order('mulai_at')
         .range(a, b),
     ),
+    rencanaBerjalan(),
   ])
   const perBank = new Map(banks.map((b) => [b.id, ringkas(percobaan.filter((a) => a.bank_id === b.id))]))
   const terakhir = [...percobaan].reverse().find((a) => perBank.has(a.bank_id))
@@ -155,6 +162,33 @@ export default async function Beranda() {
           })
         )}
       </section>
+
+      {segera.length > 0 && (
+        <section className="kartu" aria-labelledby="judul-segera">
+          <h2 className="daftar-judul" id="judul-segera">
+            Segera hadir
+          </h2>
+          <p className="redup" style={{ padding: '0 24px 16px', marginTop: -8 }}>
+            Mata pelajaran yang sedang disiapkan. Punya soal latihan atau soal ujian lama? Kirimkan, dan namamu tampil sebagai relawan saat ujiannya
+            terbit.
+          </p>
+          <ul className="daftar-segera">
+            {segera.map((x) => (
+              <li key={x.id}>
+                <div>
+                  <b>{x.judul}</b>
+                  <span className="kecil redup" style={{ display: 'block' }}>
+                    {STATUS_RENCANA[x.status]}
+                  </span>
+                </div>
+                <Link href={`/segera/${x.id}`} className={x.status === 'dibuka' ? 'btn btn-sekunder' : 'btn btn-hantu'}>
+                  {x.status === 'dibuka' ? 'Bantu kirim soal' : 'Lihat'}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   )
 }

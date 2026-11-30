@@ -46,6 +46,7 @@ function jamMenit(ms: number) {
 export function Ujian(p: {
   attemptId: string
   judul: string
+  papanSimbol: boolean
   nomor: number
   batas: string
   kiniServer: number
@@ -400,7 +401,7 @@ export function Ujian(p: {
           <Teks isi={soal.pertanyaan} className="pertanyaan" nomorKosong={soal.tipe === 'isian'} />
           <GambarSoal gambar={soal.gambar} />
           {soal.tipe === 'isian' ? (
-            <PapanSimbol key={soal.id}>
+            <PapanSimbol key={soal.id} aktif={p.papanSimbol}>
               {Array.from({ length: soal.jumlahKosong }, (_, k) => {
                 const nilai = Array.isArray(isiIni.jawaban) ? (isiIni.jawaban[k] ?? '') : ''
                 return (

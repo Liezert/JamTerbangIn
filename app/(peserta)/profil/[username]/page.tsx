@@ -7,6 +7,7 @@ import { POLA_USERNAME } from '@/lib/peran'
 import { selesaikanKedaluwarsa } from '@/lib/percobaan'
 import { dihitung, pangkat, PANGKAT } from '@/lib/peringkat'
 import { muatPeringkat } from '@/lib/peringkat-server'
+import { kirimanDipakai } from '@/lib/relawan-server'
 import { halamanUntuk } from '@/lib/sesi'
 
 export async function generateMetadata({ params }: PageProps<'/profil/[username]'>): Promise<Metadata> {
@@ -26,7 +27,7 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
   const milikSendiri = akun.id === s.id
   if (milikSendiri) await selesaikanKedaluwarsa(s.id)
 
-  const { daftar, percobaan } = await muatPeringkat()
+  const [{ daftar, percobaan }, dipakai] = await Promise.all([muatPeringkat(), kirimanDipakai(akun.id)])
   const tes = percobaan
     .filter((a) => a.user_id === akun.id && dihitung(a))
     .sort((a, b) => a.selesai_at!.localeCompare(b.selesai_at!))
@@ -72,6 +73,11 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
           </span>
           <div style={{ minWidth: 0 }}>
             <h1 id="nama-profil">{akun.username}</h1>
+            {dipakai > 0 && (
+              <span className="chip chip-aktif" style={{ marginBottom: 4 }}>
+                Relawan soal · {dipakai} berkas dipakai
+              </span>
+            )}
             <p className="redup kecil">
               Bergabung {tanggal(akun.created_at)}
               {terakhir ? ` · latihan terakhir ${relatif(terakhir.selesai_at!, kini())}` : ''}

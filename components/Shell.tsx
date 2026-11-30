@@ -19,6 +19,7 @@ const NAV: Record<Peran, Nav[]> = {
     { href: '/admin', label: 'Bank soal', ikon: 'buku', aktif: (p) => p === '/admin' || p.startsWith('/admin/bank') || p === '/panduan-format' },
     { href: '/admin/peserta', label: 'Peserta', ikon: 'orang', aktif: (p) => p.startsWith('/admin/peserta') },
     { href: '/admin/laporan', label: 'Laporan', ikon: 'bendera', aktif: (p) => p.startsWith('/admin/laporan') },
+    { href: '/admin/segera', label: 'Segera hadir', ikon: 'unggah', aktif: (p) => p.startsWith('/admin/segera') },
   ],
 }
 
@@ -79,6 +80,9 @@ export function Shell({
             </Link>
           ))}
         </nav>
+        <Link href="/perubahan" className="nav-item bawah-sidebar">
+          <Ikon n="info" /> Yang baru
+        </Link>
         <TombolTema penuh className="nav-item tema-sidebar" />
         <div className="akun">
           {avatar}
@@ -104,6 +108,9 @@ export function Shell({
                 <Ikon n="orang" /> Profil saya
               </Link>
             )}
+            <Link href="/perubahan" className="btn btn-sekunder btn-penuh">
+              <Ikon n="info" /> Yang baru
+            </Link>
             <TombolTema penuh />
             <TombolKeluar penuh />
           </div>

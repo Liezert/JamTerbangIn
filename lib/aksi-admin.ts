@@ -206,13 +206,14 @@ export async function simpanPengaturan(bankId: string, _: StatusPengaturan, form
   const mapel = String(form.get('mapel') ?? '').trim()
   const jumlah = Number(form.get('jumlah_soal_per_tes'))
   const durasi = Number(form.get('durasi_menit'))
+  const papanSimbol = form.get('papan_simbol') === 'on'
   if (!judul || judul.length > 120) return { galat: 'Judul wajib diisi, maksimal 120 karakter.' }
   if (mapel.length > 80) return { galat: 'Mapel maksimal 80 karakter.' }
   if (!Number.isInteger(jumlah) || jumlah < 1 || jumlah > 500) return { galat: 'Jumlah soal per tes harus 1 sampai 500.' }
   if (!Number.isInteger(durasi) || durasi < 1 || durasi > 600) return { galat: 'Durasi harus 1 sampai 600 menit.' }
   const { error } = await db()
     .from('banks')
-    .update({ judul, mapel, jumlah_soal_per_tes: jumlah, durasi_menit: durasi, updated_at: new Date().toISOString() })
+    .update({ judul, mapel, jumlah_soal_per_tes: jumlah, durasi_menit: durasi, papan_simbol: papanSimbol, updated_at: new Date().toISOString() })
     .eq('id', bankId)
   if (error) return { galat: 'Pengaturan belum tersimpan. Coba lagi.' }
   revalidatePath(`/admin/bank/${bankId}`)

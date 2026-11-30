@@ -18,7 +18,7 @@ const SIMBOL: [string, string, string?][] = [
 ]
 
 /** Membungkus isian; tombol simbol menyisipkan ke isian yang terakhir difokus di dalamnya, di posisi kursor. */
-export function PapanSimbol({ children }: { children: ReactNode }) {
+export function PapanSimbol({ children, aktif = true }: { children: ReactNode; aktif?: boolean }) {
   const wadah = useRef<HTMLDivElement>(null)
   const terakhir = useRef<HTMLInputElement | null>(null)
 
@@ -35,6 +35,8 @@ export function PapanSimbol({ children }: { children: ReactNode }) {
     el.setSelectionRange(a + simbol.length, a + simbol.length)
   }
 
+  // Papan bisa dimatikan per bank soal (pengaturan "Papan simbol di soal isian").
+  if (!aktif) return <div className="tumpuk">{children}</div>
   return (
     <div
       ref={wadah}

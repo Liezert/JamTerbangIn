@@ -1,0 +1,54 @@
+/** Catatan perubahan JamTerbangIn, terbaru di atas. Tambahkan entri baru di awal daftar setiap rilis. */
+export type Perubahan = { tanggal: string; judul: string; isi: string[] }
+
+export const PERUBAHAN: Perubahan[] = [
+  {
+    tanggal: '2026-11-30',
+    judul: 'Mata pelajaran segera hadir dan relawan soal',
+    isi: [
+      'Bagian "Segera hadir" di Beranda: mata pelajaran yang sedang disiapkan, dan siapa pun bisa ikut mengirim bahan soal (PDF, Word, atau screenshot).',
+      'Nama relawan yang kirimannya dipakai tampil di halaman pratinjau ujian.',
+      'Halaman pratinjau sebelum mulai tes: jumlah soal, durasi, nilai terbaikmu, dan relawan penyusun.',
+      'Papan simbol di soal isian kini bisa dinyalakan per bank soal, jadi hanya muncul di mapel yang membutuhkannya.',
+      'Halaman catatan perubahan ini.',
+    ],
+  },
+  {
+    tanggal: '2026-11-30',
+    judul: 'Saran jawaban dan hapus soal',
+    isi: [
+      'Saat melaporkan soal, peserta bisa menyarankan jawaban yang menurutnya benar. Admin bisa langsung menerapkannya ke kunci.',
+      'Admin bisa menghapus satu soal dari bank soal di editor.',
+    ],
+  },
+  {
+    tanggal: '2026-11-30',
+    judul: 'Peringkat, profil, dan laporan soal',
+    isi: [
+      'Peringkat menurut jumlah try out, lengkap dengan pangkat penerbang: Kadet, Kopilot, Kapten, Kapten Senior.',
+      'Profil peserta berisi rekap per ujian, grafik nilai, dan try out terakhir.',
+      'Tombol "Laporkan soal" di halaman review, diteruskan ke admin.',
+      'Tes tidak lagi tampak mulai dari nol setelah tombol mundur/maju browser. Jawaban dan posisi soal dipulihkan otomatis setelah refresh atau Wi-Fi putus.',
+      'Label jawaban di halaman review tidak lagi menjepit teks opsi di ponsel.',
+    ],
+  },
+  {
+    tanggal: '2026-11-30',
+    judul: 'Matematika, mode terang/gelap, dan progres peserta',
+    isi: [
+      'Rumus LaTeX dengan \\(...\\) dan \\[...\\], papan simbol untuk soal isian, dan pencocokan isian yang mengabaikan spasi.',
+      'Tombol Mode terang/gelap.',
+      'Admin bisa melihat progres dan jawaban setiap peserta.',
+      'Koneksi ke database yang macet tidak lagi membuat jawaban tertahan di "Menyimpan…".',
+    ],
+  },
+  {
+    tanggal: '2026-11-29',
+    judul: 'Rilis pertama',
+    isi: [
+      'Admin mengimpor bank soal (.json atau .zip), melengkapi kunci di editor, lalu menandai Siap.',
+      'Peserta mendaftar sendiri dan mengerjakan tes acak dengan timer, yang mendahulukan soal yang belum pernah muncul.',
+      'Hasil dengan pembahasan, riwayat percobaan, dan jejak soal di Beranda.',
+    ],
+  },
+]

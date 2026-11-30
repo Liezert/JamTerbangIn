@@ -16,6 +16,7 @@ Keputusan yang diambil sendiri selama pembuatan tercatat di [KEPUTUSAN.md](KEPUT
      1. `20261129000000_init.sql`
      2. `20261130000000_laporan.sql` (tabel laporan soal dari peserta)
      3. `20261130010000_laporan_saran.sql` (saran jawaban di laporan)
+     4. `20261201000000_segera_relawan.sql` (mata pelajaran segera hadir, kiriman relawan, bucket `kiriman`, sakelar papan simbol)
    - **Supabase CLI** (v3):
      ```bash
      npx supabase link --project-ref <ref-proyek>

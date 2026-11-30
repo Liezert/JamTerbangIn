@@ -10,6 +10,7 @@ const admin = { u: process.env.ADMIN_USERNAME ?? '', p: process.env.ADMIN_PASSWO
 const tanda = Date.now().toString(36)
 const judul = `Uji E2E ${tanda}`
 const peserta = { u: `e2e.${tanda}`, p: 'sandi-uji-e2e-123' }
+const segera = `Segera E2E ${tanda}`
 
 test.describe.configure({ mode: 'serial' })
 
@@ -20,6 +21,13 @@ test.afterAll(async () => {
     const { data: berkas } = await db.storage.from('gambar').list(b.id)
     if (berkas?.length) await db.storage.from('gambar').remove(berkas.map((f) => `${b.id}/${f.name}`))
     await db.from('banks').delete().eq('id', b.id)
+  }
+  // Mata pelajaran segera hadir buatan tes, beserta berkas kirimannya.
+  const { data: rencana } = await db.from('rencana').select('id').eq('judul', segera)
+  for (const r of rencana ?? []) {
+    const { data: berkas } = await db.storage.from('kiriman').list(r.id)
+    if (berkas?.length) await db.storage.from('kiriman').remove(berkas.map((f) => `${r.id}/${f.name}`))
+    await db.from('rencana').delete().eq('id', r.id)
   }
   await db.from('users').delete().eq('username', peserta.u)
 })
@@ -96,7 +104,12 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   await page.goto('/admin')
   await expect(page).toHaveURL(/\/beranda$/)
 
-  await page.locator('.baris', { hasText: judul }).getByRole('button', { name: 'Mulai tes' }).click()
+  // Mulai tes lewat halaman pratinjau ujian.
+  await page.locator('.baris', { hasText: judul }).getByRole('link', { name: 'Mulai tes' }).click()
+  await expect(page).toHaveURL(/\/ujian\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('heading', { level: 1, name: judul })).toBeVisible()
+  await expect(page.locator('.angka4')).toContainText('Soal per tes')
+  await page.getByRole('button', { name: 'Mulai tes' }).click()
   await expect(page).toHaveURL(/\/tes\/[0-9a-f-]{36}$/, { timeout: 30_000 })
 
   // Kunci dan pembahasan tidak ikut terkirim sebelum dikumpulkan.
@@ -130,9 +143,9 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   await expect(kartu.getByRole('status')).toHaveText(/Jawaban tersimpan/)
   await expect(page.locator('.kemajuan-teks')).toHaveText(`${jumlah} dari ${jumlah} dijawab`)
 
-  // Mundur ke Beranda lalu maju lagi: jawaban dan posisi soal tetap, tidak mulai dari nol.
+  // Mundur ke halaman sebelumnya (pratinjau ujian) lalu maju lagi: jawaban dan posisi soal tetap, tidak mulai dari nol.
   await page.goBack()
-  await expect(page).toHaveURL(/\/beranda$/)
+  await expect(page).toHaveURL(/\/ujian\/[0-9a-f-]{36}$/)
   await page.goForward()
   await expect(page).toHaveURL(/\/tes\/[0-9a-f-]{36}$/)
   await expect(page.locator('.kemajuan-teks')).toHaveText(`${jumlah} dari ${jumlah} dijawab`)
@@ -203,4 +216,44 @@ test('admin melihat laporan soal lalu menerapkan saran jawaban', async ({ page }
   const selesai = page.locator('.daftar-laporan li', { hasText: judul })
   await expect(selesai).toContainText('sudah sama dengan kunci')
   await expect(selesai.getByRole('button', { name: 'Buka lagi' })).toBeVisible()
+})
+
+test('relawan mengirim bahan soal, admin menerima dan menerbitkan, nama relawan tampil di pratinjau ujian', async ({ browser }) => {
+  const admin1 = await (await browser.newContext()).newPage()
+  await masuk(admin1, admin.u, admin.p)
+  await expect(admin1).toHaveURL(/\/admin$/)
+  await admin1.getByRole('link', { name: /Segera hadir/ }).first().click()
+  await admin1.getByLabel('Nama mata pelajaran').fill(segera)
+  await admin1.getByRole('button', { name: 'Tambah' }).click()
+  await expect(admin1.locator('.daftar-segera li', { hasText: segera })).toBeVisible()
+
+  // Peserta mengirim satu screenshot dari bagian Segera hadir di Beranda.
+  const p = await (await browser.newContext()).newPage()
+  await masuk(p, peserta.u, peserta.p)
+  await expect(p).toHaveURL(/\/beranda$/)
+  await p.locator('.daftar-segera li', { hasText: segera }).getByRole('link', { name: 'Bantu kirim soal' }).click()
+  const gambar = join(mkdtempSync(join(tmpdir(), 'jt-')), 'soal-latihan.png')
+  writeFileSync(gambar, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64'))
+  await p.getByLabel('Berkas bahan soal').setInputFiles(gambar)
+  await p.getByLabel('Catatan untuk admin').fill('Kiriman uji e2e.')
+  await p.getByRole('button', { name: 'Kirim 1 berkas' }).click()
+  await expect(p.getByText('1 berkas terkirim.')).toBeVisible({ timeout: 30_000 })
+  await expect(p.locator('.daftar-kiriman li', { hasText: 'soal-latihan.png' })).toContainText('Menunggu ditinjau')
+
+  // Admin menerima kiriman dan menerbitkannya dengan bank soal uji.
+  await admin1.locator('.daftar-segera li', { hasText: segera }).getByRole('link', { name: 'Kelola' }).click()
+  const baris = admin1.locator('.daftar-kiriman li', { hasText: 'soal-latihan.png' })
+  await expect(baris).toContainText(peserta.u)
+  await baris.getByRole('button', { name: 'Terima' }).click()
+  await expect(admin1.locator('.daftar-kiriman li', { hasText: 'soal-latihan.png' })).toContainText('Diterima')
+  await admin1.getByLabel('Bank soal').selectOption({ label: judul })
+  await admin1.getByRole('button', { name: 'Terbitkan' }).click()
+  await expect(admin1.getByRole('heading', { level: 1 })).toContainText('Sudah terbit')
+
+  // Pratinjau ujian kini mencantumkan peserta sebagai relawan.
+  await p.goto('/beranda')
+  await p.locator('.baris', { hasText: judul }).getByRole('link').click()
+  await expect(p).toHaveURL(/\/ujian\/[0-9a-f-]{36}$/)
+  await expect(p.getByRole('heading', { name: 'Relawan penyusun soal' })).toBeVisible()
+  await expect(p.locator('.relawan')).toContainText(peserta.u)
 })

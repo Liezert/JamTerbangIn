@@ -20,7 +20,7 @@ export default async function Tes({ params }: PageProps<'/tes/[id]'>) {
     redirect(`/hasil/${a.id}`)
   }
   const [bank, soal, jawaban] = await Promise.all([
-    db().from('banks').select('judul').eq('id', a.bank_id).single().then((r) => pasti<{ judul: string }>(r)),
+    db().from('banks').select('judul,papan_simbol').eq('id', a.bank_id).single().then((r) => pasti<{ judul: string; papan_simbol: boolean }>(r)),
     soalBank(a.bank_id),
     db()
       .from('answers')
@@ -37,6 +37,7 @@ export default async function Tes({ params }: PageProps<'/tes/[id]'>) {
     <Ujian
       attemptId={a.id}
       judul={bank.judul}
+      papanSimbol={bank.papan_simbol}
       nomor={a.nomor_percobaan}
       batas={a.batas_at}
       kiniServer={kini()}

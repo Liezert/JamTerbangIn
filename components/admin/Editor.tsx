@@ -334,6 +334,15 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
             </label>
             <input id="durasi" name="durasi_menit" type="number" min={1} max={600} className="input mono" defaultValue={bank.durasi_menit} required />
           </div>
+          <label className="pilihan-saklar" style={{ gridColumn: '1 / -1' }}>
+            <input type="checkbox" name="papan_simbol" defaultChecked={bank.papan_simbol} />
+            <span>
+              <b>Papan simbol di soal isian</b>
+              <span className="kecil redup" style={{ display: 'block' }}>
+                Tombol ² ³ √ π ≤ ≥ dan lainnya di bawah kotak jawaban. Nyalakan untuk mapel seperti matematika, fisika, atau kimia.
+              </span>
+            </span>
+          </label>
           <div className="deret-tombol" style={{ gridColumn: '1 / -1' }}>
             <Kirim menunggu="Menyimpan…">Simpan pengaturan</Kirim>
             <button type="button" className="btn btn-teks-bahaya" onClick={() => dialogHapus.current?.showModal()}>
