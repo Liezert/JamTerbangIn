@@ -159,7 +159,7 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   await expect(page).toHaveURL(/\/beranda$/)
 
   // Mulai tes lewat halaman pratinjau ujian.
-  await page.locator('.baris', { hasText: judul }).getByRole('link', { name: 'Mulai tes' }).click()
+  await page.locator('.ubin-ujian', { hasText: judul }).getByRole('link', { name: 'Mulai tes' }).click()
   await expect(page).toHaveURL(/\/ujian\/[0-9a-f-]{36}$/)
   await expect(page.getByRole('heading', { level: 1, name: judul })).toBeVisible()
   await expect(page.getByRole('radio', { name: /Normal/ })).toBeChecked()
@@ -247,12 +247,17 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   await expect(page.locator('.posisi-saya')).toContainText('1 try out')
   await page.locator('.daftar-peringkat li.saya').click()
   await expect(page).toHaveURL(new RegExp(`/profil/${peserta.u.replace('.', '\\.')}$`))
-  await expect(page.locator('.profil-kepala')).toContainText('Kadet')
+  await expect(page.locator('.profil-kepala')).toContainText('Bronze')
   await expect(page.getByRole('heading', { name: 'Rekap per ujian' })).toBeVisible()
 
   // Foto profil dipasang dari profil sendiri, lalu tampil sebagai gambar di profil dan sidebar.
   const [pilihFoto] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Pasang foto' }).click()])
   await pilihFoto.setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: PNG })
+  // Foto diatur dulu di dialog (geser dan perbesar), lalu disimpan.
+  const aturFoto = page.getByRole('dialog', { name: 'Atur foto profil' })
+  await expect(aturFoto.locator('.pratinjau-profil img')).toBeVisible()
+  await aturFoto.getByRole('button', { name: 'Simpan foto' }).click()
+  await expect(aturFoto).toBeHidden({ timeout: 30_000 })
   await expect(page.locator('.profil-identitas img.avatar')).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('.akun img.avatar')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ganti foto' })).toBeVisible()
@@ -281,7 +286,7 @@ test('admin melihat laporan soal lalu menerapkan saran jawaban', async ({ page }
 
 test('peserta berlatih di mode Praktis lalu bermain Endless', async ({ page }) => {
   await masuk(page, peserta.u, peserta.p)
-  await page.locator('.baris', { hasText: judul }).getByRole('link').click()
+  await page.locator('.ubin-ujian', { hasText: judul }).getByRole('link').click()
   await expect(page).toHaveURL(/\/ujian\/[0-9a-f-]{36}$/)
 
   // Pratinjau memuat rekap percobaan dan peringkat ujian ini.
@@ -384,7 +389,7 @@ test('relawan mengirim bahan soal, admin menerima dan menerbitkan, nama relawan 
 
   // Pratinjau ujian kini mencantumkan peserta sebagai relawan.
   await p.goto('/beranda')
-  await p.locator('.baris', { hasText: judul }).getByRole('link').click()
+  await p.locator('.ubin-ujian', { hasText: judul }).getByRole('link').click()
   await expect(p).toHaveURL(/\/ujian\/[0-9a-f-]{36}$/)
   await expect(p.getByRole('heading', { name: 'Relawan penyusun soal' })).toBeVisible()
   await expect(p.locator('.relawan')).toContainText(peserta.u)

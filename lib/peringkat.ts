@@ -17,7 +17,7 @@ export type PercobaanSelesai = {
  * Try out dihitung untuk peringkat dan profil hanya jika sudah dikumpulkan dan minimal separuh soalnya dijawab,
  * supaya peringkat tidak bisa dinaikkan dengan mengumpulkan tes kosong berulang kali.
  */
-export function dihitung(a: PercobaanSelesai): boolean {
+export function dihitung(a: Pick<PercobaanSelesai, 'selesai_at' | 'benar' | 'salah' | 'kosong'>): boolean {
   if (!a.selesai_at) return false
   const dijawab = (a.benar ?? 0) + (a.salah ?? 0)
   const total = dijawab + (a.kosong ?? 0)
@@ -78,16 +78,26 @@ export function targetNaik(daftar: BarisPeringkat[], userId: string): { kurang: 
   return { kurang: atas.jumlah - saya.jumlah, peringkat: atas.peringkat }
 }
 
-/** Pangkat penerbang menurut jumlah try out yang dihitung. */
+/** Pangkat menurut jumlah try out yang dihitung, seperti tier di game kompetitif. */
 export const PANGKAT = [
-  { nama: 'Kadet', mulai: 0 },
-  { nama: 'Kopilot', mulai: 5 },
-  { nama: 'Kapten', mulai: 15 },
-  { nama: 'Kapten Senior', mulai: 30 },
+  { nama: 'Bronze', mulai: 0 },
+  { nama: 'Silver', mulai: 5 },
+  { nama: 'Gold', mulai: 15 },
+  { nama: 'Platinum', mulai: 30 },
+  { nama: 'Diamond', mulai: 50 },
+  { nama: 'Mythical', mulai: 80 },
 ] as const
 
+export type NamaPangkat = (typeof PANGKAT)[number]['nama']
+
+/** Pangkat sekarang, sisa try out ke pangkat berikutnya, dan kemajuan (0-100) di dalam pangkat sekarang. */
 export function pangkat(jumlah: number) {
   const i = PANGKAT.findLastIndex((p) => jumlah >= p.mulai)
+  const kini = PANGKAT[i]
   const berikut = PANGKAT[i + 1]
-  return { nama: PANGKAT[i].nama, berikut: berikut ? { nama: berikut.nama, kurang: berikut.mulai - jumlah } : null }
+  return {
+    nama: kini.nama as NamaPangkat,
+    berikut: berikut ? { nama: berikut.nama as NamaPangkat, kurang: berikut.mulai - jumlah } : null,
+    kemajuan: berikut ? Math.floor(((jumlah - kini.mulai) / (berikut.mulai - kini.mulai)) * 100) : 100,
+  }
 }

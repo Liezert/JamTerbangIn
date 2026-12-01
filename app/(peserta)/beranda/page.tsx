@@ -1,9 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Avatar } from '@/components/Avatar'
 import { JejakSoal } from '@/components/JejakSoal'
+import { Langit } from '@/components/Langit'
+import { BilahPangkat, LambangPangkat } from '@/components/Pangkat'
+import { Sprite } from '@/components/Piksel'
 import { db, pasti, semua } from '@/lib/db'
+import { petaFoto } from '@/lib/foto'
 import { durasi } from '@/lib/format'
 import { ringkas, riwayatTerakhir, selesaikanKedaluwarsa, type Percobaan } from '@/lib/percobaan'
+import { dihitung, pangkat } from '@/lib/peringkat'
 import { STATUS_RENCANA } from '@/lib/relawan'
 import { rencanaBerjalan } from '@/lib/relawan-server'
 import { halamanUntuk } from '@/lib/sesi'
@@ -13,6 +19,9 @@ export const metadata: Metadata = { title: 'Beranda' }
 
 type BankSiap = { id: string; judul: string; mapel: string; jumlah_soal_per_tes: number; jumlah_berkunci: number }
 type Ringkasan = ReturnType<typeof ringkas<Percobaan>>
+
+/** Warna slime penjaga yang tetap untuk tiap ujian (6 pilihan). */
+const warnaSlime = (id: string) => [...id].reduce((t, c) => t + c.charCodeAt(0), 0) % 6
 
 function TombolBank({ bank, r, kelas, pendek }: { bank: BankSiap; r: Ringkasan; kelas: string; pendek?: boolean }) {
   if (r.aktif)
@@ -32,7 +41,7 @@ function TombolBank({ bank, r, kelas, pendek }: { bank: BankSiap; r: Ringkasan; 
 export default async function Beranda() {
   const s = await halamanUntuk('peserta')
   await selesaikanKedaluwarsa(s.id)
-  const [banks, percobaan, segera] = await Promise.all([
+  const [banks, percobaan, segera, foto] = await Promise.all([
     db()
       .from('bank_ringkas')
       .select('id,judul,mapel,jumlah_soal_per_tes,jumlah_berkunci')
@@ -43,12 +52,13 @@ export default async function Beranda() {
     semua<Percobaan>((a, b) =>
       db()
         .from('attempts')
-        .select('id,bank_id,nomor_percobaan,mulai_at,batas_at,selesai_at,nilai')
+        .select('id,bank_id,nomor_percobaan,mulai_at,batas_at,selesai_at,nilai,benar,salah,kosong')
         .eq('user_id', s.id)
         .order('mulai_at')
         .range(a, b),
     ),
     rencanaBerjalan(),
+    petaFoto(),
   ])
   const perBank = new Map(banks.map((b) => [b.id, ringkas(percobaan.filter((a) => a.bank_id === b.id))]))
   const terakhir = [...percobaan].reverse().find((a) => perBank.has(a.bank_id))
@@ -65,15 +75,40 @@ export default async function Beranda() {
     jejak = soal.map((q) => ({ id: q.id, hasil: riwayat.get(q.id) }))
   }
   const belum = jejak.filter((j) => !j.hasil).length
+  const tryout = percobaan.filter(dihitung).length
+  const pkt = pangkat(tryout)
+  const ucapan = [
+    `Halo, ${s.username}! Siap terbang hari ini?`,
+    pkt.berikut ? `${pkt.berikut.kurang} try out lagi, kamu naik ke ${pkt.berikut.nama}.` : 'Kamu sudah Mythical. Pertahankan!',
+    sorot ? `Lanjut ${sorot.judul}? Soal yang belum pernah kamu temui didahulukan.` : 'Pilih satu ujian di bawah untuk penerbangan pertamamu.',
+    'Lihat awan badai di kanan? Klik untuk mengalahkannya.',
+    'Jam terbang bertambah setiap kali kamu mengumpulkan try out.',
+  ]
 
   return (
     <>
-      <div className="kepala">
-        <div>
-          <h1>Halo, {s.username}</h1>
-          <p>{sorot ? 'Lanjutkan latihan terakhirmu, atau pilih ujian lain di bawah.' : 'Pilih ujian di bawah untuk mulai latihan pertamamu.'}</p>
+      <section className="kartu hud" aria-labelledby="judul-hud">
+        <Langit ucapan={ucapan} />
+        <Avatar nama={s.username} foto={foto.get(s.id)} besar />
+        <div className="hud-sapa">
+          <h1 id="judul-hud">Halo, {s.username}</h1>
+          <p className="redup">
+            {sorot ? 'Lanjutkan latihan terakhirmu, atau pilih ujian lain di bawah.' : 'Pilih ujian di bawah untuk mulai latihan pertamamu.'}
+          </p>
         </div>
-      </div>
+        <Link href={`/profil/${s.username}`} className="hud-pangkat" aria-label={`Pangkat ${pkt.nama}, ${tryout} try out. Buka profil`}>
+          <span className="pangkat-baris">
+            <LambangPangkat nama={pkt.nama} besar />
+            <span>
+              <b>{pkt.nama}</b>
+              <span className="kecil redup">
+                {tryout} try out{pkt.berikut ? `, ${pkt.berikut.kurang} lagi menuju ${pkt.berikut.nama}` : ''}
+              </span>
+            </span>
+          </span>
+          <BilahPangkat jumlah={tryout} />
+        </Link>
+      </section>
 
       {sorot &&
         (() => {
@@ -121,45 +156,48 @@ export default async function Beranda() {
           )
         })()}
 
-      <section className="kartu" aria-labelledby="judul-tersedia">
-        <h2 className="daftar-judul" id="judul-tersedia">
+      <section className="tumpuk" aria-labelledby="judul-tersedia">
+        <h2 className="judul-bagian" id="judul-tersedia">
           Ujian tersedia
         </h2>
         {banks.length === 0 ? (
-          <div className="kosong" style={{ borderTop: '1px solid var(--line)' }}>
+          <div className="kartu kosong">
             <h3>Belum ada ujian yang siap</h3>
             <p>Admin belum menandai bank soal mana pun sebagai Siap. Coba buka lagi halaman ini nanti.</p>
           </div>
         ) : (
-          banks.map((b) => {
-            const r = perBank.get(b.id)!
-            return (
-              <div className="baris" key={b.id}>
-                <div className="baris-judul">
-                  <b>{b.judul}</b>
-                  <span>
-                    {b.jumlah_berkunci} soal di bank{b.mapel ? ` · ${b.mapel}` : ''}
+          <ul className="kisi-ujian">
+            {banks.map((b) => {
+              const r = perBank.get(b.id)!
+              return (
+                <li className="kartu ubin-ujian" key={b.id}>
+                  {/* Slime penjaga tiap ujian; memakai mahkota jika nilai terbaikmu 100. */}
+                  <span className={`penjaga slime-${warnaSlime(b.id)}`} aria-hidden="true">
+                    {r.terbaik === 100 && <Sprite n="mahkota" skala={3} />}
+                    <Sprite n="slime" skala={3} />
                   </span>
-                </div>
-                <div className="kolom-chip">
-                  <span className="chip chip-titik chip-siap">Siap</span>
-                </div>
-                <div className="skor">
-                  {r.terbaik === null ? (
-                    <span className="redup">{r.aktif ? 'Sedang dikerjakan' : 'Belum dikerjakan'}</span>
-                  ) : (
-                    <>
-                      <b>Terbaik {r.terbaik}</b>
+                  <div>
+                    <h3>{b.judul}</h3>
+                    <p className="kecil redup">
+                      {b.jumlah_berkunci} soal di bank{b.mapel && b.mapel !== b.judul ? ` · ${b.mapel}` : ''}
+                    </p>
+                  </div>
+                  <div className="ubin-skor">
+                    {r.terbaik !== null && <b>{r.terbaik}</b>}
+                    <span className="kecil redup">
+                      {r.terbaik !== null ? `Skor terbaik · ${r.jumlah} percobaan` : r.aktif ? 'Sedang dikerjakan' : 'Belum dikerjakan'}
+                    </span>
+                    {r.terbaik !== null && (
                       <div className="bilah" aria-hidden="true">
                         <i style={{ width: `${r.terbaik}%` }} />
                       </div>
-                    </>
-                  )}
-                </div>
-                <TombolBank bank={b} r={r} kelas="btn btn-sekunder" pendek />
-              </div>
-            )
-          })
+                    )}
+                  </div>
+                  <TombolBank bank={b} r={r} kelas={r.aktif ? 'btn btn-primer btn-penuh' : 'btn btn-sekunder btn-penuh'} pendek />
+                </li>
+              )
+            })}
+          </ul>
         )}
       </section>
 

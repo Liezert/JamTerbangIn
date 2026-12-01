@@ -4,6 +4,16 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 export const PERUBAHAN: Perubahan[] = [
   {
     tanggal: '2026-12-01',
+    judul: 'Tampilan arcade dan pangkat baru',
+    isi: [
+      'Tampilan baru bergaya game piksel: kartu pemain di Beranda, ujian tampil sebagai ubin dengan skor terbaikmu, serta angka skor dan timer yang lebih jelas.',
+      'Pangkat kini Bronze, Silver, Gold, Platinum, Diamond, dan Mythical. Pangkatmu naik seiring bertambahnya try out yang kamu kumpulkan; tangga pangkatnya ada di profilmu.',
+      'Setelah memilih foto profil, kamu bisa menggeser dan memperbesarnya, lalu melihat pratinjaunya sebelum disimpan.',
+      'Kenalan dengan Pipit, burung pilot yang menemanimu di Beranda. Sapa dia, kalahkan awan badai, bangunkan kucing di kartu akun, dan temui slime penjaga di tiap ujian.',
+    ],
+  },
+  {
+    tanggal: '2026-12-01',
     judul: 'Foto profil dan rekap di pratinjau ujian',
     isi: [
       'Pasang foto profil dari halaman profilmu. Foto tampil di peringkat, profil, dan daftar relawan.',

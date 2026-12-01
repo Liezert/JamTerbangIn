@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Avatar } from '@/components/Avatar'
+import { LambangPangkat } from '@/components/Pangkat'
 import { db, pasti } from '@/lib/db'
 import { muatPeringkatEndless } from '@/lib/endless-server'
 import { petaFoto } from '@/lib/foto'
@@ -59,7 +60,10 @@ export default async function Peringkat({ searchParams }: PageProps<'/peringkat'
                 #{saya.peringkat}
                 <small>dari {daftar.length} peserta</small>
               </p>
-              <span className="chip chip-aktif">{pkt.nama}</span>
+              <span className="chip chip-netral chip-pangkat">
+                <LambangPangkat nama={pkt.nama} />
+                {pkt.nama}
+              </span>
             </div>
             <p>
               {target
@@ -97,13 +101,14 @@ export default async function Peringkat({ searchParams }: PageProps<'/peringkat'
           <ol className="daftar-peringkat">
             {daftar.map((r) => (
               <li key={r.user_id} className={r.user_id === s.id ? 'saya' : undefined}>
-                <span className={`no-peringkat mono ${r.peringkat <= 3 ? 'atas' : ''}`} aria-label={`Peringkat ${r.peringkat}`}>
+                <span className={`no-peringkat mono ${r.peringkat <= 3 ? `atas juara-${r.peringkat}` : ''}`} aria-label={`Peringkat ${r.peringkat}`}>
                   {r.peringkat}
                 </span>
                 <Avatar nama={r.username} foto={foto.get(r.user_id)} />
                 <span className="nama-peringkat">
                   <Link href={`/profil/${r.username}`}>{r.username}</Link>
-                  <span className="kecil redup">
+                  <span className="kecil redup pangkat-kecil">
+                    <LambangPangkat nama={pangkat(r.jumlah).nama} />
                     {pangkat(r.jumlah).nama}
                     {r.user_id === s.id ? ' · kamu' : ''}
                   </span>
@@ -217,7 +222,10 @@ async function PeringkatEndless({ s, banks, pilihan }: { s: Sesi; banks: { id: s
               <ol className="daftar-peringkat">
                 {daftar.map((r) => (
                   <li key={r.user_id} className={r.user_id === s.id ? 'saya' : undefined}>
-                    <span className={`no-peringkat mono ${r.peringkat <= 3 ? 'atas' : ''}`} aria-label={`Peringkat ${r.peringkat}`}>
+                    <span
+                      className={`no-peringkat mono ${r.peringkat <= 3 ? `atas juara-${r.peringkat}` : ''}`}
+                      aria-label={`Peringkat ${r.peringkat}`}
+                    >
                       {r.peringkat}
                     </span>
                     <Avatar nama={r.username} foto={foto.get(r.user_id)} />

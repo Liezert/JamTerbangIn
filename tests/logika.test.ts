@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cekPeran, halamanAwal, type Sesi } from '../lib/peran'
+import { batasi, letak, zMaks } from '../lib/potong'
 import { dihitung, pangkat, susunPeringkat, targetNaik, type PercobaanSelesai } from '../lib/peringkat'
 import { kunciDariSaran, rapikanSaran } from '../lib/laporan'
 import { pecahRumus } from '../lib/rumus'
@@ -257,11 +258,31 @@ describe('peringkat', () => {
     expect(targetNaik(daftar, 'u4')).toBeNull()
   })
 
-  it('pangkat penerbang dan sisa try out menuju pangkat berikutnya', () => {
-    expect(pangkat(0)).toEqual({ nama: 'Kadet', berikut: { nama: 'Kopilot', kurang: 5 } })
-    expect(pangkat(5)).toEqual({ nama: 'Kopilot', berikut: { nama: 'Kapten', kurang: 10 } })
-    expect(pangkat(29)).toEqual({ nama: 'Kapten', berikut: { nama: 'Kapten Senior', kurang: 1 } })
-    expect(pangkat(31)).toEqual({ nama: 'Kapten Senior', berikut: null })
+  it('pangkat dari jumlah try out, sisa menuju pangkat berikutnya, dan kemajuannya', () => {
+    expect(pangkat(0)).toEqual({ nama: 'Bronze', berikut: { nama: 'Silver', kurang: 5 }, kemajuan: 0 })
+    expect(pangkat(5)).toEqual({ nama: 'Silver', berikut: { nama: 'Gold', kurang: 10 }, kemajuan: 0 })
+    expect(pangkat(29)).toEqual({ nama: 'Gold', berikut: { nama: 'Platinum', kurang: 1 }, kemajuan: 93 })
+    expect(pangkat(49)).toEqual({ nama: 'Platinum', berikut: { nama: 'Diamond', kurang: 1 }, kemajuan: 95 })
+    expect(pangkat(80)).toEqual({ nama: 'Mythical', berikut: null, kemajuan: 100 })
+    expect(pangkat(500).nama).toBe('Mythical')
+  })
+})
+
+describe('potong foto profil', () => {
+  const g = { bitmap: null as unknown as ImageBitmap, url: '', w: 1200, h: 800 }
+
+  it('menjaga potongan di dalam gambar dan perbesaran dalam batas', () => {
+    expect(batasi(g, { cx: 0, cy: 0, z: 1 })).toEqual({ cx: 400, cy: 400, z: 1 })
+    expect(batasi(g, { cx: 5000, cy: 5000, z: 1 })).toEqual({ cx: 800, cy: 400, z: 1 })
+    // Sisi terpendek 800 px: perbesaran maksimal 800 / 256, supaya potongan tidak di bawah 256 px.
+    expect(batasi(g, { cx: 600, cy: 400, z: 9 }).z).toBeCloseTo(3.125)
+    expect(batasi(g, { cx: 600, cy: 400, z: 0.2 }).z).toBe(1)
+    expect(zMaks({ ...g, w: 200, h: 300 })).toBe(1)
+  })
+
+  it('menaruh gambar di bingkai dalam persen, sama untuk bingkai besar dan pratinjau', () => {
+    expect(letak(g, { cx: 600, cy: 400, z: 1 })).toEqual({ width: '150%', left: '-25%', top: '0%' })
+    expect(letak(g, { cx: 400, cy: 300, z: 2 })).toEqual({ width: '300%', left: '-50%', top: '-25%' })
   })
 })
 

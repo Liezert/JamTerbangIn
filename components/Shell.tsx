@@ -6,6 +6,7 @@ import { keluar } from '@/lib/aksi-akun'
 import type { Peran } from '@/lib/peran'
 import { Avatar } from './Avatar'
 import { Ikon, type NamaIkon } from './Ikon'
+import { Kucing } from './Langit'
 import { TombolTema } from './TombolTema'
 
 type Nav = { href: string; label: string; ikon: NamaIkon; aktif: (p: string) => boolean }
@@ -88,6 +89,7 @@ export function Shell({
         </Link>
         <TombolTema penuh className="nav-item tema-sidebar" />
         <div className="akun">
+          <Kucing />
           {avatar}
           <div className="akun-nama">
             <b>{profil ? <Link href={profil}>{username}</Link> : username}</b>

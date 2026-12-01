@@ -4,6 +4,7 @@ import { useActionState, useState, type ReactNode } from 'react'
 import { daftar, masuk } from '@/lib/aksi-akun'
 import { IsianSandi, Kirim } from './Form'
 import { Ikon } from './Ikon'
+import { Langit } from './Langit'
 import { Wordmark } from './Shell'
 import { TombolTema } from './TombolTema'
 
@@ -30,6 +31,15 @@ export function KerangkaAkun({ children }: { children: ReactNode }) {
             </li>
           </ol>
         </div>
+        <Langit
+          besar
+          ucapan={[
+            'Halo! Aku Pipit, pemandu latihanmu.',
+            'Masuk dulu, lalu kita terbang ke soal pertama.',
+            'Awan badai itu seperti soal sulit. Coba klik!',
+            'Setiap try out menambah jam terbang dan menaikkan pangkatmu.',
+          ]}
+        />
         <p className="catatan">
           Khusus latihan ujian. Soal dikelola admin, peserta membuat akun sendiri. <Link href="/perubahan">Catatan perubahan</Link>
         </p>

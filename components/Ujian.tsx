@@ -8,6 +8,7 @@ import { tunggu } from '@/lib/unggah'
 import { GambarSoal } from './GambarSoal'
 import { Ikon } from './Ikon'
 import { PapanSimbol } from './PapanSimbol'
+import { Sprite } from './Piksel'
 import { Wordmark } from './Shell'
 import { Teks } from './Teks'
 
@@ -355,6 +356,8 @@ export function Ujian(p: {
           <div className="bilah" role="progressbar" aria-label="Soal dijawab" aria-valuemin={0} aria-valuemax={n} aria-valuenow={dijawab}>
             <i style={{ width: `${(dijawab / n) * 100}%` }} />
           </div>
+          {/* Pesawat terbang di ujung bilah kemajuan. */}
+          <Sprite n="pesawat" skala={2} className="pesawat-kemajuan" style={{ left: `${(dijawab / n) * 100}%` }} />
         </div>
         <div className="timer mono" role="timer" aria-label="Sisa waktu">
           {sembunyi ? (

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { MulaiTes } from '@/components/Form'
 import { Pembahasan } from '@/components/Pembahasan'
+import { Sprite } from '@/components/Piksel'
 import { db, pasti } from '@/lib/db'
 import { durasi, kini, tanggalJam } from '@/lib/format'
 import {
@@ -19,6 +20,13 @@ import {
 import { halamanUntuk } from '@/lib/sesi'
 
 export const metadata: Metadata = { title: 'Hasil' }
+
+function reaksiPipit(nilai: number) {
+  if (nilai >= 80) return 'Mendarat mulus! Nilai setinggi ini layak dipamerkan.'
+  if (nilai >= 60) return 'Penerbangan lancar. Sedikit lagi menuju 80.'
+  if (nilai >= 40) return 'Ada turbulensi, tapi kamu sampai. Ulangi untuk nilai lebih baik.'
+  return 'Badainya kencang. Baca pembahasan, lalu terbang lagi.'
+}
 
 export default async function HalamanHasil({ params }: PageProps<'/hasil/[id]'>) {
   const { id } = await params
@@ -84,10 +92,17 @@ export default async function HalamanHasil({ params }: PageProps<'/hasil/[id]'>)
             </span>
             {terbaikBaru && <span className="chip chip-titik chip-draf">Nilai terbaik baru</span>}
           </div>
-          <p className="skor-besar">
-            {nilai}
-            <small>/ 100</small>
-          </p>
+          <div className="skor-baris">
+            <p className="skor-besar">
+              {nilai}
+              <small>/ 100</small>
+            </p>
+            {/* Pipit menanggapi nilai: makin tinggi nilainya, makin tinggi lompatannya. */}
+            <div className={`reaksi${nilai >= 80 ? ' reaksi-tinggi' : ''}`}>
+              <p className="gelembung">{reaksiPipit(nilai)}</p>
+              <Sprite n="pipit" skala={4} />
+            </div>
+          </div>
           <p className="redup">{kalimatSelisih}</p>
           <div className="angka4">
             <div>

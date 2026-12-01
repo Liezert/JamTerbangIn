@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Avatar } from '@/components/Avatar'
 import { GrafikNilai } from '@/components/GrafikNilai'
+import { BilahPangkat, LambangPangkat } from '@/components/Pangkat'
 import { UbahFoto } from '@/components/UbahFoto'
 import { db, pasti } from '@/lib/db'
 import { petaFoto } from '@/lib/foto'
@@ -40,8 +41,6 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
 
   const jumlah = tes.length
   const pkt = pangkat(jumlah)
-  const mulaiPangkat = PANGKAT.find((p) => p.nama === pkt.nama)!.mulai
-  const kemajuan = pkt.berikut ? Math.round(((jumlah - mulaiPangkat) / (jumlah - mulaiPangkat + pkt.berikut.kurang)) * 100) : 100
   const terakhir = tes.at(-1)
 
   const perBank = idBank
@@ -83,27 +82,24 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
               {terakhir ? ` · latihan terakhir ${relatif(terakhir.selesai_at!, kini())}` : ''}
               {milikSendiri ? ' · ini profilmu' : ''}
             </p>
-            {milikSendiri && <UbahFoto adaFoto={foto.has(akun.id)} />}
+            {milikSendiri && <UbahFoto nama={akun.username} adaFoto={foto.has(akun.id)} />}
           </div>
         </div>
         <div className="pangkat">
           <div className="pangkat-baris">
-            <b>{pkt.nama}</b>
-            <span className="kecil redup">{pkt.berikut ? `${pkt.berikut.kurang} try out lagi menuju ${pkt.berikut.nama}` : 'Pangkat tertinggi'}</span>
+            <LambangPangkat nama={pkt.nama} besar />
+            <div>
+              <b>{pkt.nama}</b>
+              <span className="kecil redup">
+                {pkt.berikut ? `${pkt.berikut.kurang} try out lagi menuju ${pkt.berikut.nama}` : 'Pangkat tertinggi'}
+              </span>
+            </div>
           </div>
-          <div
-            className="bilah-pangkat"
-            role="progressbar"
-            aria-label={pkt.berikut ? `Kemajuan menuju ${pkt.berikut.nama}` : 'Pangkat tertinggi tercapai'}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={kemajuan}
-          >
-            <i style={{ width: `${kemajuan}%` }} />
-          </div>
+          <BilahPangkat jumlah={jumlah} />
           <ol className="tangga-pangkat" aria-label="Urutan pangkat">
             {PANGKAT.map((p) => (
-              <li key={p.nama} aria-current={p.nama === pkt.nama ? 'step' : undefined}>
+              <li key={p.nama} aria-current={p.nama === pkt.nama ? 'step' : undefined} className={jumlah < p.mulai ? 'terkunci' : undefined}>
+                <LambangPangkat nama={p.nama} />
                 {p.nama}
                 <span className="mono">{p.mulai}+</span>
               </li>
