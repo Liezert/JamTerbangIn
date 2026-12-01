@@ -2,9 +2,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ChipStatus } from '@/components/admin/DaftarBank'
+import { Avatar } from '@/components/Avatar'
+import { Kirim } from '@/components/Form'
 import { Ikon } from '@/components/Ikon'
 import { JejakSoal } from '@/components/JejakSoal'
+import { hapusFotoPeserta } from '@/lib/aksi-admin'
 import { db, pasti, semua } from '@/lib/db'
+import { petaFoto } from '@/lib/foto'
 import { durasi, kini, relatif, tanggal, tanggalJam } from '@/lib/format'
 import { lamaMenit, POLA_UUID, ringkas, riwayatTerakhir, selesaikanKedaluwarsa, type Percobaan } from '@/lib/percobaan'
 import { halamanUntuk } from '@/lib/sesi'
@@ -48,6 +52,7 @@ export default async function ProgresPeserta({ params }: PageProps<'/admin/peser
   const selesai = perBank.reduce((t, p) => t + p.r.jumlah, 0)
   const menit = perBank.reduce((t, p) => t + p.r.menit, 0)
   const terakhirAktif = percobaan[0]?.mulai_at
+  const foto = (await petaFoto()).get(akun.id)
 
   return (
     <>
@@ -57,12 +62,23 @@ export default async function ProgresPeserta({ params }: PageProps<'/admin/peser
         <span>{akun.username}</span>
       </nav>
       <div className="kepala">
-        <div>
-          <h1>{akun.username}</h1>
-          <p>
-            Terdaftar {tanggal(akun.created_at)} · {terakhirAktif ? `terakhir aktif ${relatif(terakhirAktif, kini())}` : 'belum pernah mengerjakan tes'}
-          </p>
+        <div className="profil-identitas">
+          <Avatar nama={akun.username} foto={foto} besar />
+          <div>
+            <h1>{akun.username}</h1>
+            <p>
+              Terdaftar {tanggal(akun.created_at)} ·{' '}
+              {terakhirAktif ? `terakhir aktif ${relatif(terakhirAktif, kini())}` : 'belum pernah mengerjakan tes'}
+            </p>
+          </div>
         </div>
+        {foto && (
+          <form action={hapusFotoPeserta.bind(null, akun.id)}>
+            <Kirim className="btn btn-sekunder" menunggu="Menghapus…">
+              Hapus foto profil
+            </Kirim>
+          </form>
+        )}
       </div>
 
       {perBank.length === 0 ? (

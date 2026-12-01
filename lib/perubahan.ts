@@ -3,6 +3,24 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 
 export const PERUBAHAN: Perubahan[] = [
   {
+    tanggal: '2026-12-01',
+    judul: 'Foto profil dan rekap di pratinjau ujian',
+    isi: [
+      'Pasang foto profil dari halaman profilmu. Foto tampil di peringkat, profil, dan daftar relawan.',
+      'Halaman pratinjau ujian kini menampilkan peringkat ujian itu (Try out dan Endless) dan rekapmu: nilai tiap percobaan, nilai terbaik, rata-rata, rekor Endless, dan tombol Review.',
+    ],
+  },
+  {
+    tanggal: '2026-12-01',
+    judul: 'Mode Praktis dan Endless, opsi bergambar, dan aksara Jawa',
+    isi: [
+      'Pilih mode sebelum mulai: Normal (try out berwaktu), Praktis (tanpa waktu, kunci dan pembahasan langsung terlihat), atau Endless.',
+      'Endless: soal diputar tanpa ujung dengan batas waktu per soal sampai kamu mengakhiri sesi. Jumlah soal yang terjawab benar dalam satu sesi masuk peringkat Endless.',
+      'Admin bisa mengatur waktu per soal Endless di setiap bank soal, dan menambahkan gambar ke opsi jawaban langsung dari editor.',
+      'Aksara Jawa tampil dengan font khusus di semua perangkat, jadi soal Bahasa Jawa bisa ditulis sebagai teks.',
+    ],
+  },
+  {
     tanggal: '2026-11-30',
     judul: 'Ekspor PDF dan pratinjau kiriman relawan',
     isi: [

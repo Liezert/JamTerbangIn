@@ -1,7 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { Avatar } from '@/components/Avatar'
+import { GrafikNilai } from '@/components/GrafikNilai'
+import { UbahFoto } from '@/components/UbahFoto'
 import { db, pasti } from '@/lib/db'
+import { petaFoto } from '@/lib/foto'
 import { durasi, kini, lamaMenit, relatif, tanggal, tanggalJam } from '@/lib/format'
 import { POLA_USERNAME } from '@/lib/peran'
 import { selesaikanKedaluwarsa } from '@/lib/percobaan'
@@ -27,10 +31,8 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
   const milikSendiri = akun.id === s.id
   if (milikSendiri) await selesaikanKedaluwarsa(s.id)
 
-  const [{ daftar, percobaan }, dipakai] = await Promise.all([muatPeringkat(), kirimanDipakai(akun.id)])
-  const tes = percobaan
-    .filter((a) => a.user_id === akun.id && dihitung(a))
-    .sort((a, b) => a.selesai_at!.localeCompare(b.selesai_at!))
+  const [{ daftar, percobaan }, dipakai, foto] = await Promise.all([muatPeringkat(), kirimanDipakai(akun.id), petaFoto()])
+  const tes = percobaan.filter((a) => a.user_id === akun.id && dihitung(a)).sort((a, b) => a.selesai_at!.localeCompare(b.selesai_at!))
   const posisi = daftar.find((r) => r.user_id === akun.id)
   const idBank = [...new Set(tes.map((a) => a.bank_id))]
   const banks = idBank.length ? pasti<BankSingkat[]>(await db().from('banks').select('id,judul,mapel').in('id', idBank)) : []
@@ -68,9 +70,7 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
 
       <section className="kartu kartu-isi profil-kepala" aria-labelledby="nama-profil">
         <div className="profil-identitas">
-          <span className="avatar avatar-besar" aria-hidden="true">
-            {akun.username[0]}
-          </span>
+          <Avatar nama={akun.username} foto={foto.get(akun.id)} besar />
           <div style={{ minWidth: 0 }}>
             <h1 id="nama-profil">{akun.username}</h1>
             {dipakai > 0 && (
@@ -83,6 +83,7 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
               {terakhir ? ` · latihan terakhir ${relatif(terakhir.selesai_at!, kini())}` : ''}
               {milikSendiri ? ' · ini profilmu' : ''}
             </p>
+            {milikSendiri && <UbahFoto adaFoto={foto.has(akun.id)} />}
           </div>
         </div>
         <div className="pangkat">
@@ -151,7 +152,6 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
           <h2 className="judul-bagian">Rekap per ujian</h2>
           <div className="rekap-ujian">
             {perBank.map((p) => {
-              const grafik = p.d.slice(-10)
               return (
                 <section key={p.id} className="kartu kartu-isi" aria-labelledby={`ujian-${p.id}`}>
                   <div>
@@ -178,26 +178,7 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
                       <span>Nilai terakhir</span>
                     </div>
                   </div>
-                  <div
-                    className="grafik grafik-kecil"
-                    role="img"
-                    aria-label={`Nilai ${grafik.length} try out terakhir: ${grafik.map((g) => `ke-${g.nomor_percobaan} ${g.nilai}`).join(', ')}`}
-                  >
-                    {grafik.map((g) => (
-                      <div key={g.id} className={`batang ${g === p.d.at(-1) ? 'ini' : ''}`}>
-                        <span className="mono">{g.nilai}</span>
-                        <i style={{ height: `${Math.max(2, g.nilai ?? 0) * 0.75}%` }} />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="label-batang mono" aria-hidden="true">
-                    {grafik.map((g) => (
-                      <span key={g.id}>{g.nomor_percobaan}</span>
-                    ))}
-                  </div>
-                  <p className="kecil redup" aria-hidden="true" style={{ marginTop: -8 }}>
-                    Nomor try out. Batang biru adalah try out terakhir.
-                  </p>
+                  <GrafikNilai data={p.d.slice(-10)} />
                 </section>
               )
             })}

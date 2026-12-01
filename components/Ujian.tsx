@@ -129,7 +129,11 @@ export function Ujian(p: {
     tertunda.current.set(qid, baru)
     simpanLokal()
     clearTimeout(tunda.current.get(qid))
-    if (jeda) tunda.current.set(qid, setTimeout(() => kirim(qid), jeda))
+    if (jeda)
+      tunda.current.set(
+        qid,
+        setTimeout(() => kirim(qid), jeda),
+      )
     else kirim(qid)
   }
 
@@ -391,7 +395,12 @@ export function Ujian(p: {
                 {dijawab} dijawab · {ragu} ragu
               </span>
             </h1>
-            <button type="button" className="btn btn-sekunder btn-ragu" aria-pressed={isiIni.ragu} onClick={() => ubah(soal.id, { ragu: !isiIni.ragu })}>
+            <button
+              type="button"
+              className="btn btn-sekunder btn-ragu"
+              aria-pressed={isiIni.ragu}
+              onClick={() => ubah(soal.id, { ragu: !isiIni.ragu })}
+            >
               <Ikon n="bendera" />
               <span className="hanya-desktop">Tandai ragu-ragu</span>
               <span className="hanya-ponsel">Ragu-ragu</span>
@@ -447,7 +456,7 @@ export function Ujian(p: {
                     <span className="sr-only">Opsi {huruf(k)}:</span>
                     <span className="isi">
                       <Teks isi={o.teks} as="span" />
-                      {o.gambar && <GambarSoal gambar={[o.gambar]} kecil />}
+                      {o.gambar && <GambarSoal gambar={[o.gambar]} kecil label={`Gambar opsi ${huruf(k)}`} />}
                     </span>
                   </button>
                 )
@@ -481,12 +490,7 @@ export function Ujian(p: {
         {tombolLanjut}
       </nav>
 
-      <dialog
-        ref={lembar}
-        className="lembar"
-        aria-labelledby="judul-lembar"
-        onClick={(e) => e.target === e.currentTarget && lembar.current?.close()}
-      >
+      <dialog ref={lembar} className="lembar" aria-labelledby="judul-lembar" onClick={(e) => e.target === e.currentTarget && lembar.current?.close()}>
         <div className="lembar-pegangan" />
         <div className="lembar-kepala">
           <h2 id="judul-lembar">Nomor soal</h2>
@@ -513,12 +517,7 @@ export function Ujian(p: {
           <button type="button" className="btn btn-sekunder" autoFocus onClick={() => dialog.current?.close()} disabled={mengumpulkan}>
             Kembali mengerjakan
           </button>
-          <button
-            type="button"
-            className="btn btn-primer"
-            disabled={mengumpulkan}
-            onClick={kumpulkanSekarang}
-          >
+          <button type="button" className="btn btn-primer" disabled={mengumpulkan} onClick={kumpulkanSekarang}>
             {mengumpulkan ? 'Mengumpulkan…' : 'Kumpulkan'}
           </button>
         </div>

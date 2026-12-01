@@ -17,6 +17,8 @@ Keputusan yang diambil sendiri selama pembuatan tercatat di [KEPUTUSAN.md](KEPUT
      2. `20261130000000_laporan.sql` (tabel laporan soal dari peserta)
      3. `20261130010000_laporan_saran.sql` (saran jawaban di laporan)
      4. `20261201000000_segera_relawan.sql` (mata pelajaran segera hadir, kiriman relawan, bucket `kiriman`, sakelar papan simbol)
+     5. `20261202000000_mode_endless.sql` (mode Endless: tabel `endless` dan waktu per soal di setiap bank)
+     6. `20261202010000_foto_profil.sql` (kolom foto profil peserta)
    - **Supabase CLI** (v3):
      ```bash
      npx supabase link --project-ref <ref-proyek>
@@ -78,10 +80,11 @@ Unggahan bank soal dan gambar dikirim langsung dari browser ke Supabase Storage 
 ## Struktur singkat
 
 ```
-app/                  halaman (Masuk, Daftar, peserta, tes, admin) dan route ekspor
+app/                  halaman (Masuk, Daftar, peserta, tes, latihan, endless, admin) dan route ekspor
 components/           komponen antarmuka; components/admin untuk halaman admin
 lib/soal.ts           kunci, penilaian, dan data soal yang aman dikirim ke peserta
 lib/undian.ts         algoritma undian soal
+lib/endless.ts        aturan mode Endless (nyawa, waktu per soal, putaran); lib/endless-server.ts untuk database
 lib/format-bank.ts    pembaca, validator, dan penulis ulang format bank soal
 lib/aksi-*.ts         server action (selalu memeriksa peran di server)
 supabase/migrations/  skema database

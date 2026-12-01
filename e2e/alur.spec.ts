@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { deflateSync } from 'node:zlib'
 import { contohBank } from '../tests/contoh'
 
 // Butuh .env.local yang sama dengan aplikasi. Data uji dihapus lagi di akhir.
@@ -29,8 +30,42 @@ test.afterAll(async () => {
     if (berkas?.length) await db.storage.from('kiriman').remove(berkas.map((f) => `${r.id}/${f.name}`))
     await db.from('rencana').delete().eq('id', r.id)
   }
+  const { data: akun } = await db.from('users').select('id').eq('username', peserta.u).maybeSingle()
+  if (akun) {
+    const { data: foto } = await db.storage.from('gambar').list(`foto/${akun.id}`)
+    if (foto?.length) await db.storage.from('gambar').remove(foto.map((f) => `foto/${akun.id}/${f.name}`))
+  }
   await db.from('users').delete().eq('username', peserta.u)
 })
+
+// PNG 40x40 berwarna untuk foto profil, dibuat di sini supaya tidak perlu berkas contoh.
+function buatPng(w: number, h: number, rgb: number[]) {
+  const crc = (buf: Buffer) => {
+    let c = ~0
+    for (const x of buf) {
+      c ^= x
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1))
+    }
+    return ~c >>> 0
+  }
+  const potong = (t: string, d: Buffer) => {
+    const td = Buffer.concat([Buffer.from(t), d])
+    const l = Buffer.alloc(4)
+    l.writeUInt32BE(d.length)
+    const c = Buffer.alloc(4)
+    c.writeUInt32BE(crc(td))
+    return Buffer.concat([l, td, c])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(w, 0)
+  ihdr.writeUInt32BE(h, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  const baris = Buffer.concat([Buffer.from([0]), Buffer.from(Array(w).fill(rgb).flat())])
+  const isi = deflateSync(Buffer.concat(Array(h).fill(baris)))
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), potong('IHDR', ihdr), potong('IDAT', isi), potong('IEND', Buffer.alloc(0))])
+}
+const PNG = buatPng(40, 40, [47, 91, 234])
 
 async function masuk(page: Page, u: string, p: string) {
   await page.goto('/')
@@ -85,6 +120,12 @@ test('admin mengimpor contoh, melengkapi kunci, lalu menandai Siap', async ({ pa
   await expect(page.getByRole('button', { name: 'Kembalikan ke draf' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Siap')
 
+  // Waktu per soal mode Endless diatur per bank; tes Endless di bawah memakai 10 detik.
+  await page.getByRole('button', { name: 'Pengaturan' }).click()
+  await page.getByLabel('Waktu per soal di mode Endless (detik)').fill('10')
+  await page.getByRole('button', { name: 'Simpan pengaturan' }).click()
+  await expect(page.getByText('Pengaturan tersimpan.')).toBeVisible()
+
   // Ekspor punya dua pilihan; versi PDF adalah halaman cetak berisi soal, opsi, dan kunci.
   await page.getByText('Ekspor', { exact: true }).click()
   await expect(page.getByRole('link', { name: /Data mentah/ })).toBeVisible()
@@ -121,7 +162,7 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   await page.locator('.baris', { hasText: judul }).getByRole('link', { name: 'Mulai tes' }).click()
   await expect(page).toHaveURL(/\/ujian\/[0-9a-f-]{36}$/)
   await expect(page.getByRole('heading', { level: 1, name: judul })).toBeVisible()
-  await expect(page.locator('.angka4')).toContainText('Soal per tes')
+  await expect(page.getByRole('radio', { name: /Normal/ })).toBeChecked()
   await page.getByRole('button', { name: 'Mulai tes' }).click()
   await expect(page).toHaveURL(/\/tes\/[0-9a-f-]{36}$/, { timeout: 30_000 })
 
@@ -208,6 +249,13 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   await expect(page).toHaveURL(new RegExp(`/profil/${peserta.u.replace('.', '\\.')}$`))
   await expect(page.locator('.profil-kepala')).toContainText('Kadet')
   await expect(page.getByRole('heading', { name: 'Rekap per ujian' })).toBeVisible()
+
+  // Foto profil dipasang dari profil sendiri, lalu tampil sebagai gambar di profil dan sidebar.
+  const [pilihFoto] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Pasang foto' }).click()])
+  await pilihFoto.setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: PNG })
+  await expect(page.locator('.profil-identitas img.avatar')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('.akun img.avatar')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ganti foto' })).toBeVisible()
 })
 
 test('admin melihat laporan soal lalu menerapkan saran jawaban', async ({ page }) => {
@@ -229,6 +277,68 @@ test('admin melihat laporan soal lalu menerapkan saran jawaban', async ({ page }
   const selesai = page.locator('.daftar-laporan li', { hasText: judul })
   await expect(selesai).toContainText('sudah sama dengan kunci')
   await expect(selesai.getByRole('button', { name: 'Buka lagi' })).toBeVisible()
+})
+
+test('peserta berlatih di mode Praktis lalu bermain Endless', async ({ page }) => {
+  await masuk(page, peserta.u, peserta.p)
+  await page.locator('.baris', { hasText: judul }).getByRole('link').click()
+  await expect(page).toHaveURL(/\/ujian\/[0-9a-f-]{36}$/)
+
+  // Pratinjau memuat rekap percobaan dan peringkat ujian ini.
+  const rekap = page.locator('section', { has: page.getByRole('heading', { name: 'Rekapmu di ujian ini' }) })
+  await expect(rekap.locator('tbody tr')).toHaveCount(1)
+  await expect(rekap.locator('tbody tr')).toContainText('ke-1')
+  await expect(rekap.getByRole('link', { name: 'Review' })).toBeVisible()
+  await expect(page.locator('.papan-mini li.saya').first()).toContainText('kamu')
+
+  // Praktis: kunci dan pembahasan terlihat setelah tiap soal, tanpa nilai.
+  await page.locator('label.kartu-mode', { hasText: 'Praktis' }).click()
+  await expect(page).toHaveURL(/mode=praktis$/)
+  await page.getByRole('link', { name: 'Mulai Praktis' }).click()
+  await expect(page).toHaveURL(/\/latihan\/[0-9a-f-]{36}$/)
+  expect(await page.content()).not.toContain('"kunci"')
+  const kartu = page.locator('form.kartu-soal')
+  await kartu.getByRole('button', { name: 'Lihat jawaban' }).click()
+  await expect(kartu.locator('.chip')).toHaveText('Dilewati')
+  // Soal pertama diacak: pilihan ganda menandai opsi "Jawaban benar", isian menulis "Jawaban benar: ...".
+  await expect(kartu.getByText(/Jawaban benar/).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Soal berikutnya' }).click()
+  await expect(kartu.getByRole('button', { name: 'Periksa jawaban' })).toBeDisabled()
+  await page.getByRole('link', { name: 'Selesai' }).click()
+
+  // Endless: waktu per soal 10 detik (diatur admin di tes pertama). Soal yang waktunya habis tidak dihitung.
+  await expect(page).toHaveURL(/mode=praktis$/)
+  const endless = page.locator('label.kartu-mode', { hasText: 'Endless' })
+  await endless.click()
+  await expect(endless).toContainText('10 detik per soal')
+  await page.getByRole('button', { name: 'Mulai Endless' }).click()
+  await expect(page).toHaveURL(/\/endless\/[0-9a-f-]{36}$/, { timeout: 30_000 })
+  expect(await page.content()).not.toContain('"kunci"')
+  await expect(kartu.locator('.chip')).toHaveText('Waktu habis', { timeout: 20_000 })
+  await expect(page.getByText('0 benar dari 0 soal dijawab')).toBeVisible()
+
+  // Jawab tiga soal dengan opsi pertama (isian: "x"), lalu akhiri sesi. Tidak ada nyawa, jadi salah tidak mengakhiri sesi.
+  let benar = 0
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: 'Soal berikutnya' }).click()
+    await expect(kartu.getByRole('button', { name: 'Jawab' })).toBeVisible()
+    if (await kartu.locator('input.input').count()) await kartu.locator('input.input').first().fill('x')
+    else await kartu.locator('button.opsi').first().click()
+    await kartu.getByRole('button', { name: 'Jawab' }).click()
+    await expect(kartu.locator('.chip')).toBeVisible()
+    if ((await kartu.locator('.chip').innerText()) === 'Benar') benar++
+    await expect(page.getByText(`${benar} benar dari ${i + 1} soal dijawab`)).toBeVisible()
+  }
+  await kartu.getByRole('button', { name: 'Akhiri sesi' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Akhiri' }).click()
+  await expect(page.getByRole('heading', { name: 'Sesi selesai' })).toBeVisible()
+  await expect(page.locator('.skor-besar')).toHaveText(new RegExp(`^${benar}\\s*benar dari 3 soal`))
+
+  // Peringkat Endless bank ini: masuk jika ada jawaban benar.
+  await page.getByRole('link', { name: 'Peringkat Endless' }).click()
+  await expect(page).toHaveURL(/mode=endless&bank=/)
+  if (benar) await expect(page.locator('.daftar-peringkat li.saya')).toContainText(String(benar))
+  else await expect(page.locator('.posisi-saya')).toContainText('belum masuk peringkat Endless')
 })
 
 test('relawan mengirim bahan soal, admin menerima dan menerbitkan, nama relawan tampil di pratinjau ujian', async ({ browser }) => {

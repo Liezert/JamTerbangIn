@@ -103,7 +103,11 @@ export function Pembahasan({
           <div className="soal-atas">
             <span className="nomor">
               Soal <span className="mono">{duaDigit(i.nomor)}</span>
-              {i.ragu && <span className="chip chip-titik chip-draf" style={{ marginLeft: 10 }}>Ragu-ragu</span>}
+              {i.ragu && (
+                <span className="chip chip-titik chip-draf" style={{ marginLeft: 10 }}>
+                  Ragu-ragu
+                </span>
+              )}
             </span>
             <span className={CHIP[i.hasil][0]}>{CHIP[i.hasil][1]}</span>
           </div>
@@ -130,12 +134,10 @@ export function Pembahasan({
                   <span className="huruf">{o.huruf}</span>
                   <span className="isi">
                     <Teks isi={o.teks} as="span" />
-                    {o.gambar && <GambarSoal gambar={[o.gambar]} kecil />}
+                    {o.gambar && <GambarSoal gambar={[o.gambar]} kecil label={`Gambar opsi ${o.huruf}`} />}
                   </span>
                   {(o.dipilih || o.kunci) && (
-                    <span className="kecil tanda-jawaban">
-                      {[o.dipilih && labelJawaban, o.kunci && 'Jawaban benar'].filter(Boolean).join(', ')}
-                    </span>
+                    <span className="kecil tanda-jawaban">{[o.dipilih && labelJawaban, o.kunci && 'Jawaban benar'].filter(Boolean).join(', ')}</span>
                   )}
                 </div>
               ))}

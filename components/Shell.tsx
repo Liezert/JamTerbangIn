@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { keluar } from '@/lib/aksi-akun'
 import type { Peran } from '@/lib/peran'
+import { Avatar } from './Avatar'
 import { Ikon, type NamaIkon } from './Ikon'
 import { TombolTema } from './TombolTema'
 
@@ -48,11 +49,13 @@ function TombolKeluar({ penuh }: { penuh?: boolean }) {
 export function Shell({
   peran,
   username,
+  foto,
   lencana = {},
   children,
 }: {
   peran: Peran
   username: string
+  foto?: string | null
   /** Angka kecil di samping menu, misalnya jumlah laporan baru. */
   lencana?: Record<string, number>
   children: ReactNode
@@ -61,7 +64,7 @@ export function Shell({
   const nav = NAV[peran]
   const sebutan = peran === 'admin' ? 'Pengelola soal' : 'Peserta'
   const profil = peran === 'peserta' ? `/profil/${username}` : null
-  const avatar = <span className="avatar">{username[0]}</span>
+  const avatar = <Avatar nama={username} foto={foto} />
   return (
     <div className="shell">
       <aside className="sidebar">

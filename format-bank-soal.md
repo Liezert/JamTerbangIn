@@ -66,6 +66,12 @@ Jawaban isian dibandingkan tanpa membedakan huruf besar kecil dan tanpa spasi sa
 - Pada file `.zip`, setiap path gambar wajib ada di dalam ZIP. Path dibaca relatif terhadap folder tempat file `.json` berada.
 - Jenis gambar yang diterima: `.png`, `.jpg`, `.jpeg`, `.webp`. Maksimal 5 MB per gambar.
 
+### Opsi bergambar dan aksara Jawa
+
+- Opsi boleh berupa gambar saja: isi `"teks": ""` dan `"gambar": "gambar/a.png"`. Cocok untuk tulisan tangan, gambar wayang, atau tanda yang tidak bisa diketik. Gambar opsi juga bisa ditambahkan atau diganti di editor lewat tombol gambar di baris opsi.
+- Aksara Jawa yang bisa diketik sebagai Unicode, misalnya `ꦲꦏ꧀ꦱꦫ`, cukup ditulis sebagai teks biasa di `konteks`, `pertanyaan`, opsi, dan `pembahasan`. Aplikasi menampilkannya dengan font aksara Jawa (Noto Sans Javanese) di semua perangkat, jadi tidak perlu dijadikan gambar.
+- Pakai gambar hanya jika tulisannya memang tidak bisa diketik atau bentuk hurufnya sendiri yang ditanyakan.
+
 ## Rumus
 
 Rumus ditulis dengan LaTeX di `konteks`, `pertanyaan`, teks opsi, dan `pembahasan`:

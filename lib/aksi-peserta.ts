@@ -1,6 +1,8 @@
 'use server'
+import { randomUUID } from 'node:crypto'
 import { redirect } from 'next/navigation'
 import { db, pasti } from './db'
+import { BATAS_FOTO, POLA_FOTO } from './foto'
 import {
   jawabanPercobaan,
   kumpulkanPercobaan,
@@ -54,11 +56,7 @@ export async function mulaiTes(_: StatusMulai, form: FormData): Promise<StatusMu
     const ids = q.opsi.map((o) => o.id)
     urutanOpsi[id] = q.acak_opsi ? acak(ids) : ids
   }
-  const { count } = await db()
-    .from('attempts')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', s.id)
-    .eq('bank_id', bankId)
+  const { count } = await db().from('attempts').select('id', { count: 'exact', head: true }).eq('user_id', s.id).eq('bank_id', bankId)
   const mulai = Date.now()
   const { data, error } = await db()
     .from('attempts')
@@ -104,9 +102,7 @@ export async function simpanJawaban(attemptId: string, questionId: string, jawab
   return error ? { ok: false, galat: 'Belum tersimpan.' } : { ok: true }
 }
 
-export type Progres =
-  | { selesai: true }
-  | { selesai: false; kini: number; jawaban: Record<string, { jawaban: Jawaban; ragu: boolean }> }
+export type Progres = { selesai: true } | { selesai: false; kini: number; jawaban: Record<string, { jawaban: Jawaban; ragu: boolean }> }
 
 /**
  * Jawaban tersimpan dan jam server terbaru. Dipanggil setiap halaman tes tampil, karena tombol mundur/maju
@@ -133,7 +129,10 @@ export async function laporkanSoal(
 ): Promise<{ ok?: true; galat?: string }> {
   const s = await aksiUntuk('peserta')
   if (!alasanSah(alasan)) return { galat: 'Pilih alasan laporan.' }
-  const teks = String(catatan ?? '').trim().slice(0, 500) || null
+  const teks =
+    String(catatan ?? '')
+      .trim()
+      .slice(0, 500) || null
   const a = await percobaanMilik(attemptId, s.id)
   if (!a?.selesai_at || !a.urutan_soal.includes(questionId)) return { galat: 'Soal ini tidak ada di try out yang sudah kamu kumpulkan.' }
   const q = pasti(
@@ -141,12 +140,20 @@ export async function laporkanSoal(
   )
   if (!q) return { galat: 'Soal ini sudah dihapus admin.' }
   const saran = rapikanSaran(q, saranMentah)
-  const ada = await db().from('laporan').select('id').eq('user_id', s.id).eq('question_id', questionId).eq('status', 'baru').maybeSingle<{ id: string }>()
+  const ada = await db()
+    .from('laporan')
+    .select('id')
+    .eq('user_id', s.id)
+    .eq('question_id', questionId)
+    .eq('status', 'baru')
+    .maybeSingle<{ id: string }>()
   if (ada.error) return { galat: pesanGalatLaporan(ada.error) }
   const simpan = (isi: Record<string, unknown>) =>
     ada.data
       ? db().from('laporan').update(isi).eq('id', ada.data.id)
-      : db().from('laporan').insert({ question_id: questionId, user_id: s.id, ...isi })
+      : db()
+          .from('laporan')
+          .insert({ question_id: questionId, user_id: s.id, ...isi })
   let { error } = await simpan({ alasan, catatan: teks, attempt_id: a.id, saran })
   // Kolom saran belum ada (migrasi 20261130010000 belum dijalankan): kirim laporan tanpa saran.
   if (error?.code === 'PGRST204') ({ error } = await simpan({ alasan, catatan: teks, attempt_id: a.id }))
@@ -159,4 +166,45 @@ export async function kumpulkan(attemptId: string) {
   if (!a) redirect('/beranda')
   if (!a.selesai_at) await kumpulkanPercobaan(a)
   redirect(`/hasil/${a.id}`)
+}
+
+/** Tautan unggah untuk foto profil baru. Browser memotong dan mengecilkan fotonya dulu menjadi JPG 256 piksel. */
+export async function siapkanFoto(): Promise<{ ok: true; path: string; url: string } | { ok: false; galat: string }> {
+  const s = await aksiUntuk('peserta')
+  const path = `foto/${s.id}/${randomUUID()}.jpg`
+  const { data, error } = await db().storage.from('gambar').createSignedUploadUrl(path)
+  if (error || !data) return { ok: false, galat: 'Tautan unggah belum bisa dibuat. Coba lagi.' }
+  return { ok: true, path, url: data.signedUrl }
+}
+
+/** Pasang foto yang sudah diunggah sebagai foto profil, lalu hapus foto lama. */
+export async function simpanFoto(path: string): Promise<{ ok?: true; galat?: string }> {
+  const s = await aksiUntuk('peserta')
+  if (!POLA_FOTO.test(String(path)) || !path.startsWith(`foto/${s.id}/`)) return { galat: 'Foto tidak dikenal. Unggah ulang.' }
+  const gudang = db().storage.from('gambar')
+  const nama = path.split('/').pop()!
+  const { data: daftar } = await gudang.list(`foto/${s.id}`, { search: nama })
+  const berkas = daftar?.find((f) => f.name === nama)
+  if (!berkas) return { galat: 'Foto belum sampai di server. Coba lagi.' }
+  if ((berkas.metadata?.size ?? 0) > BATAS_FOTO) {
+    await gudang.remove([path])
+    return { galat: 'Foto terlalu besar. Pilih foto lain.' }
+  }
+  const { data: lama } = await db().from('users').select('foto').eq('id', s.id).maybeSingle<{ foto: string | null }>()
+  const { error } = await db().from('users').update({ foto: path }).eq('id', s.id)
+  if (error) {
+    await gudang.remove([path])
+    return { galat: error.code === 'PGRST204' ? 'Foto profil belum tersedia. Coba lagi nanti.' : 'Foto belum tersimpan. Coba lagi.' }
+  }
+  if (lama?.foto && lama.foto !== path) await gudang.remove([lama.foto])
+  return { ok: true }
+}
+
+export async function hapusFoto(): Promise<{ ok?: true; galat?: string }> {
+  const s = await aksiUntuk('peserta')
+  const { data: lama } = await db().from('users').select('foto').eq('id', s.id).maybeSingle<{ foto: string | null }>()
+  const { error } = await db().from('users').update({ foto: null }).eq('id', s.id)
+  if (error) return { galat: 'Foto belum terhapus. Coba lagi.' }
+  if (lama?.foto) await db().storage.from('gambar').remove([lama.foto])
+  return { ok: true }
 }

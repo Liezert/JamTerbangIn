@@ -83,7 +83,10 @@ export async function prosesImpor(path: string, namaFile: string): Promise<Statu
       )
     } catch (e) {
       console.error('Impor gagal', e)
-      if (peta.size) await db().storage.from('gambar').remove([...peta.values()])
+      if (peta.size)
+        await db()
+          .storage.from('gambar')
+          .remove([...peta.values()])
       return { ok: false, galat: ['Bank soal belum tersimpan karena gangguan server. Tidak ada yang disimpan, coba unggah ulang.'] }
     }
     revalidatePath('/admin')
@@ -97,9 +100,7 @@ type SoalTersimpan = Pick<Soal, 'id' | 'bank_id' | 'pertanyaan' | 'gambar' | 'op
 
 async function ambilSoal(id: string) {
   if (!POLA_UUID.test(id)) return null
-  return pasti(
-    await db().from('questions').select('id,bank_id,pertanyaan,gambar,opsi,gambar_hilang').eq('id', id).maybeSingle<SoalTersimpan>(),
-  )
+  return pasti(await db().from('questions').select('id,bank_id,pertanyaan,gambar,opsi,gambar_hilang').eq('id', id).maybeSingle<SoalTersimpan>())
 }
 
 const sentuhBank = async (bankId: string) => {
@@ -117,21 +118,30 @@ export async function simpanSoal(id: string, d: DataSoal): Promise<StatusSoal> {
   if (!lama) return { ok: false, galat: 'Soal tidak ditemukan.' }
   const tipe = d.tipe as Tipe
   if (!['pilihan_ganda', 'kotak_centang', 'isian'].includes(tipe)) return { ok: false, galat: 'Tipe soal tidak dikenal.' }
-  if (!teksPendek(d.pertanyaan, 20000) || !(d.konteks === null || teksPendek(d.konteks, 20000)) || !(d.pembahasan === null || teksPendek(d.pembahasan, 20000)))
+  if (
+    !teksPendek(d.pertanyaan, 20000) ||
+    !(d.konteks === null || teksPendek(d.konteks, 20000)) ||
+    !(d.pembahasan === null || teksPendek(d.pembahasan, 20000))
+  )
     return { ok: false, galat: 'Teks soal terlalu panjang.' }
   if (typeof d.acak_opsi !== 'boolean') return { ok: false, galat: 'Pengaturan acak opsi tidak sah.' }
 
   const opsi: Opsi[] = []
   let kunci: unknown[] = []
   if (tipe === 'isian') {
-    if (!Array.isArray(d.kunci) || d.kunci.length > hitungKosong(d.pertanyaan) || !d.kunci.every((k) => Array.isArray(k) && k.every((x) => teksPendek(x, 500))))
+    if (
+      !Array.isArray(d.kunci) ||
+      d.kunci.length > hitungKosong(d.pertanyaan) ||
+      !d.kunci.every((k) => Array.isArray(k) && k.every((x) => teksPendek(x, 500)))
+    )
       return { ok: false, galat: 'Kunci isian tidak sah.' }
     kunci = d.kunci
   } else {
     if (!Array.isArray(d.opsi) || d.opsi.length < 2 || d.opsi.length > 5) return { ok: false, galat: 'Opsi harus 2 sampai 5.' }
     const gambarLama = new Map(lama.opsi.map((o) => [o.id, o.gambar]))
     for (const o of d.opsi) {
-      if (typeof o?.id !== 'string' || !/^[A-Za-z0-9_-]{1,20}$/.test(o.id) || !teksPendek(o.teks, 5000)) return { ok: false, galat: 'Opsi tidak sah.' }
+      if (typeof o?.id !== 'string' || !/^[A-Za-z0-9_-]{1,20}$/.test(o.id) || !teksPendek(o.teks, 5000))
+        return { ok: false, galat: 'Opsi tidak sah.' }
       const g = gambarLama.get(o.id)
       opsi.push(g ? { id: o.id, teks: o.teks, gambar: g } : { id: o.id, teks: o.teks })
     }
@@ -163,8 +173,11 @@ export async function simpanSoal(id: string, d: DataSoal): Promise<StatusSoal> {
 
 export type StatusGambar = { ok: true; gambar: string[]; gambar_hilang: string[]; opsi: Opsi[] } | { ok: false; galat: string }
 
-/** Pasang gambar yang sudah diunggah. `ganti` = path gambar yang belum ada, untuk diganti dengan file ini. */
-export async function tambahGambar(questionId: string, path: string, ganti?: string): Promise<StatusGambar> {
+/**
+ * Pasang gambar yang sudah diunggah. `ganti` = path gambar yang belum ada, untuk diganti dengan file ini.
+ * `opsiId` = jadikan gambar opsi itu, menggantikan gambar opsinya yang lama.
+ */
+export async function tambahGambar(questionId: string, path: string, ganti?: string, opsiId?: string): Promise<StatusGambar> {
   await aksiUntuk('admin')
   const q = await ambilSoal(questionId)
   if (!q) return { ok: false, galat: 'Soal tidak ditemukan.' }
@@ -173,7 +186,14 @@ export async function tambahGambar(questionId: string, path: string, ganti?: str
   if (!ada) return { ok: false, galat: 'Gambar belum terunggah. Coba lagi.' }
 
   let { gambar, gambar_hilang, opsi } = q
-  if (ganti && gambar_hilang.includes(ganti)) {
+  let buang: string | undefined
+  if (opsiId) {
+    const lama = opsi.find((o) => o.id === opsiId)
+    if (!lama) return { ok: false, galat: 'Opsi ini belum tersimpan. Tunggu sebentar sampai tersimpan, lalu unggah lagi.' }
+    if (lama.gambar && gambar_hilang.includes(lama.gambar)) gambar_hilang = gambar_hilang.filter((g) => g !== lama.gambar)
+    else if (lama.gambar?.startsWith(`${q.bank_id}/`)) buang = lama.gambar
+    opsi = opsi.map((o) => (o.id === opsiId ? { ...o, gambar: path } : o))
+  } else if (ganti && gambar_hilang.includes(ganti)) {
     gambar = gambar.map((g) => (g === ganti ? path : g))
     opsi = opsi.map((o) => (o.gambar === ganti ? { ...o, gambar: path } : o))
     gambar_hilang = gambar_hilang.filter((g) => g !== ganti)
@@ -181,6 +201,7 @@ export async function tambahGambar(questionId: string, path: string, ganti?: str
     gambar = [...gambar, path]
   }
   pasti(await db().from('questions').update({ gambar, gambar_hilang, opsi }).eq('id', q.id))
+  if (buang) await db().storage.from('gambar').remove([buang])
   await sentuhBank(q.bank_id)
   return { ok: true, gambar, gambar_hilang, opsi }
 }
@@ -207,14 +228,19 @@ export async function simpanPengaturan(bankId: string, _: StatusPengaturan, form
   const jumlah = Number(form.get('jumlah_soal_per_tes'))
   const durasi = Number(form.get('durasi_menit'))
   const papanSimbol = form.get('papan_simbol') === 'on'
+  const detik = Number(form.get('detik_per_soal'))
   if (!judul || judul.length > 120) return { galat: 'Judul wajib diisi, maksimal 120 karakter.' }
   if (mapel.length > 80) return { galat: 'Mapel maksimal 80 karakter.' }
   if (!Number.isInteger(jumlah) || jumlah < 1 || jumlah > 500) return { galat: 'Jumlah soal per tes harus 1 sampai 500.' }
   if (!Number.isInteger(durasi) || durasi < 1 || durasi > 600) return { galat: 'Durasi harus 1 sampai 600 menit.' }
-  const { error } = await db()
+  if (!Number.isInteger(detik) || detik < 10 || detik > 600) return { galat: 'Waktu per soal Endless harus 10 sampai 600 detik.' }
+  const isi = { judul, mapel, jumlah_soal_per_tes: jumlah, durasi_menit: durasi, papan_simbol: papanSimbol, updated_at: new Date().toISOString() }
+  let { error } = await db()
     .from('banks')
-    .update({ judul, mapel, jumlah_soal_per_tes: jumlah, durasi_menit: durasi, papan_simbol: papanSimbol, updated_at: new Date().toISOString() })
+    .update({ ...isi, detik_per_soal: detik })
     .eq('id', bankId)
+  // Kolom detik_per_soal belum ada (migrasi 20261202000000 belum dijalankan): simpan pengaturan lainnya.
+  if (error?.code === 'PGRST204') ({ error } = await db().from('banks').update(isi).eq('id', bankId))
   if (error) return { galat: 'Pengaturan belum tersimpan. Coba lagi.' }
   revalidatePath(`/admin/bank/${bankId}`)
   return { ok: true }
@@ -224,11 +250,7 @@ export async function ubahStatus(bankId: string, status: 'siap' | 'draf'): Promi
   await aksiUntuk('admin')
   if (status === 'siap') {
     const { count: total } = await db().from('questions').select('id', { count: 'exact', head: true }).eq('bank_id', bankId)
-    const { count: kurang } = await db()
-      .from('questions')
-      .select('id', { count: 'exact', head: true })
-      .eq('bank_id', bankId)
-      .eq('punya_kunci', false)
+    const { count: kurang } = await db().from('questions').select('id', { count: 'exact', head: true }).eq('bank_id', bankId).eq('punya_kunci', false)
     if (!total) return { galat: 'Bank ini belum punya soal.' }
     if (kurang) return { galat: `Masih ada ${kurang} soal tanpa kunci. Lengkapi dulu kuncinya.` }
   }
@@ -248,7 +270,11 @@ export async function hapusBank(bankId: string) {
     pasti(await gudang.remove(data.map((f) => `${bankId}/${f.name}`)))
     if (data.length < 1000) break
   }
-  pasti(await db().storage.from('impor').remove([`ekspor/${bankId}.json`, `ekspor/${bankId}.zip`]))
+  pasti(
+    await db()
+      .storage.from('impor')
+      .remove([`ekspor/${bankId}.json`, `ekspor/${bankId}.zip`]),
+  )
   pasti(await db().from('banks').delete().eq('id', bankId))
   revalidatePath('/admin')
   redirect('/admin')
@@ -270,13 +296,31 @@ export async function aturUlangSandi(userId: string): Promise<{ sandi?: string; 
   return { sandi }
 }
 
+/** Berkas foto profil peserta di Storage (biasanya satu). */
+async function berkasFoto(userId: string) {
+  const { data } = await db().storage.from('gambar').list(`foto/${userId}`)
+  return (data ?? []).map((f) => `foto/${userId}/${f.name}`)
+}
+
 export async function hapusPeserta(userId: string): Promise<{ galat?: string }> {
   await aksiUntuk('admin')
   if (!POLA_UUID.test(userId)) return { galat: 'Akun tidak ditemukan.' }
+  const foto = await berkasFoto(userId)
   const { error } = await db().from('users').delete().eq('id', userId).eq('role', 'peserta')
   if (error) return { galat: 'Akun belum terhapus. Coba lagi.' }
+  if (foto.length) await db().storage.from('gambar').remove(foto)
   revalidatePath('/admin/peserta')
   return {}
+}
+
+/** Hapus foto profil peserta yang tidak pantas. Peserta tetap bisa memasang foto lain. */
+export async function hapusFotoPeserta(userId: string) {
+  await aksiUntuk('admin')
+  if (!POLA_UUID.test(userId)) return
+  const foto = await berkasFoto(userId)
+  pasti(await db().from('users').update({ foto: null }).eq('id', userId).eq('role', 'peserta'))
+  if (foto.length) await db().storage.from('gambar').remove(foto)
+  revalidatePath(`/admin/peserta/${userId}`)
 }
 
 /** Tandai laporan soal sudah ditangani (atau buka lagi). Dipakai sebagai aksi form di halaman Laporan. */
@@ -300,7 +344,9 @@ export async function ubahStatusLaporan(id: string, status: 'baru' | 'selesai') 
 export async function terapkanSaran(id: string) {
   await aksiUntuk('admin')
   if (!POLA_UUID.test(id)) return
-  const l = pasti(await db().from('laporan').select('id,question_id,saran').eq('id', id).maybeSingle<{ id: string; question_id: string; saran: unknown }>())
+  const l = pasti(
+    await db().from('laporan').select('id,question_id,saran').eq('id', id).maybeSingle<{ id: string; question_id: string; saran: unknown }>(),
+  )
   if (!l) return
   const q = pasti(
     await db()
@@ -312,7 +358,12 @@ export async function terapkanSaran(id: string) {
   const saran = q && rapikanSaran(q, l.saran)
   if (!q || !saran) throw new Error('Saran ini tidak lagi cocok dengan soalnya. Perbaiki lewat editor.')
   const kunci = kunciDariSaran(q, saran)
-  pasti(await db().from('questions').update({ kunci, punya_kunci: punyaKunci({ ...q, kunci }) }).eq('id', q.id))
+  pasti(
+    await db()
+      .from('questions')
+      .update({ kunci, punya_kunci: punyaKunci({ ...q, kunci }) })
+      .eq('id', q.id),
+  )
   await sentuhBank(q.bank_id)
   pasti(await db().from('laporan').update({ status: 'selesai', selesai_at: new Date().toISOString() }).eq('id', l.id))
   revalidatePath('/admin', 'layout')
@@ -332,7 +383,10 @@ export async function hapusSoal(questionId: string): Promise<{ ok: boolean; gala
   const berkas = [...q.gambar, ...q.opsi.flatMap((o) => (o.gambar ? [o.gambar] : []))].filter(
     (ref) => !q.gambar_hilang.includes(ref) && ref.startsWith(`${q.bank_id}/`),
   )
-  if (berkas.length) await db().storage.from('gambar').remove([...new Set(berkas)])
+  if (berkas.length)
+    await db()
+      .storage.from('gambar')
+      .remove([...new Set(berkas)])
   await sentuhBank(q.bank_id)
   revalidatePath('/admin')
   return { ok: true }

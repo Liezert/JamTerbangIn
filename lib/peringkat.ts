@@ -48,6 +48,28 @@ export function susunPeringkat(percobaan: PercobaanSelesai[], akun: { id: string
   return urut
 }
 
+export type SkorEndless = { user_id: string; skor: number; dijawab: number; skor_at: string | null }
+export type BarisEndless = { user_id: string; username: string; skor: number; dijawab: number; tercapai: string; peringkat: number }
+
+/**
+ * Peringkat Endless satu bank soal: skor terbaik tiap peserta (permainan yang masih berjalan ikut dihitung karena skornya
+ * hanya bisa naik). Skor sama berbagi peringkat dan diurutkan menurut siapa yang lebih dulu mencapainya.
+ */
+export function susunPeringkatEndless(daftar: SkorEndless[], akun: { id: string; username: string }[]): BarisEndless[] {
+  const nama = new Map(akun.map((u) => [u.id, u.username]))
+  const terbaik = new Map<string, SkorEndless>()
+  for (const r of daftar) {
+    if (r.skor < 1 || !r.skor_at || !nama.has(r.user_id)) continue
+    const lama = terbaik.get(r.user_id)
+    if (!lama || r.skor > lama.skor || (r.skor === lama.skor && r.skor_at < lama.skor_at!)) terbaik.set(r.user_id, r)
+  }
+  const urut = [...terbaik.values()]
+    .map((r) => ({ user_id: r.user_id, username: nama.get(r.user_id)!, skor: r.skor, dijawab: r.dijawab, tercapai: r.skor_at!, peringkat: 0 }))
+    .sort((a, b) => b.skor - a.skor || a.tercapai.localeCompare(b.tercapai) || a.username.localeCompare(b.username))
+  urut.forEach((r, i) => (r.peringkat = i > 0 && urut[i - 1].skor === r.skor ? urut[i - 1].peringkat : i + 1))
+  return urut
+}
+
 /** Berapa try out lagi agar menyamai peserta tepat di atas (dan berbagi peringkatnya). */
 export function targetNaik(daftar: BarisPeringkat[], userId: string): { kurang: number; peringkat: number } | null {
   const saya = daftar.find((r) => r.user_id === userId)

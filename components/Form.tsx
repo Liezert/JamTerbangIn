@@ -1,6 +1,7 @@
 'use client'
 import { useActionState, useState, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
+import { mulaiEndless } from '@/lib/aksi-latihan'
 import { mulaiTes } from '@/lib/aksi-peserta'
 import { Ikon } from './Ikon'
 
@@ -50,9 +51,19 @@ export function IsianSandi(props: {
   )
 }
 
-/** Tombol mulai atau lanjutkan tes. Server yang menentukan percobaan baru atau melanjutkan yang aktif. */
-export function MulaiTes({ bankId, label, className = 'btn btn-primer' }: { bankId: string; label: string; className?: string }) {
-  const [status, aksi] = useActionState(mulaiTes, {})
+/** Tombol mulai atau lanjutkan tes (atau permainan Endless). Server yang menentukan baru atau melanjutkan yang aktif. */
+export function MulaiTes({
+  bankId,
+  label,
+  className = 'btn btn-primer',
+  endless,
+}: {
+  bankId: string
+  label: string
+  className?: string
+  endless?: boolean
+}) {
+  const [status, aksi] = useActionState(endless ? mulaiEndless : mulaiTes, {})
   return (
     <form action={aksi}>
       <input type="hidden" name="bankId" value={bankId} />

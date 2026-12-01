@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react'
 import { hapusBank, hapusGambar, hapusSoal, siapkanUnggah, simpanPengaturan, simpanSoal, tambahGambar, ubahStatus } from '@/lib/aksi-admin'
+import { DETIK_BAWAAN } from '@/lib/endless'
 import { duaDigit } from '@/lib/format'
 import { adaRumus } from '@/lib/rumus'
 import type { Bank } from '@/lib/percobaan'
@@ -37,15 +38,22 @@ function IsianKunci({ jumlah, kunci, onUbah }: { jumlah: number; kunci: string[]
               onChange={(e) => {
                 const baru = mentah.map((x, k) => (k === i ? e.target.value : x))
                 setMentah(baru)
-                onUbah(baru.map((x) => x.split(';').map((y) => y.trim()).filter(Boolean)))
+                onUbah(
+                  baru.map((x) =>
+                    x
+                      .split(';')
+                      .map((y) => y.trim())
+                      .filter(Boolean),
+                  ),
+                )
               }}
             />
           </div>
         ))}
       </PapanSimbol>
       <p className="bantuan" style={{ marginTop: 0 }}>
-        Pisahkan beberapa jawaban yang diterima dengan titik koma (;). Huruf besar kecil dan spasi diabaikan saat menilai. Tulis jawaban seperti
-        yang diketik peserta (misalnya 2x+1 atau √2), bukan LaTeX. Untuk angka desimal, cantumkan kedua bentuknya: 0,5; 0.5.
+        Pisahkan beberapa jawaban yang diterima dengan titik koma (;). Huruf besar kecil dan spasi diabaikan saat menilai. Tulis jawaban seperti yang
+        diketik peserta (misalnya 2x+1 atau √2), bukan LaTeX. Untuk angka desimal, cantumkan kedua bentuknya: 0,5; 0.5.
       </p>
     </>
   )
@@ -62,6 +70,7 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
   const [buka, setBuka] = useState(false)
   const [galatStatus, setGalatStatus] = useState('')
   const [galatGambar, setGalatGambar] = useState('')
+  const [galatOpsi, setGalatOpsi] = useState('')
   const [mengunggah, setMengunggah] = useState(false)
   const [sibuk, mulai] = useTransition()
   const [pengaturan, aksiPengaturan] = useActionState(simpanPengaturan.bind(null, bank.id), {})
@@ -70,6 +79,8 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
   const tunda = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const fileGambar = useRef<HTMLInputElement>(null)
   const gantiRef = useRef<string | undefined>(undefined)
+  // Opsi yang sedang diberi gambar lewat tombol gambar di baris opsi.
+  const opsiRef = useRef<string | undefined>(undefined)
   const dialogHapus = useRef<HTMLDialogElement>(null)
   const dialogHapusSoal = useRef<HTMLDialogElement>(null)
   const terhapus = useRef(new Set<string>())
@@ -146,6 +157,7 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
   function pilih(id: string) {
     void kirimSemua()
     setGalatGambar('')
+    setGalatOpsi('')
     setPilihId(id)
   }
 
@@ -153,7 +165,18 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
     if (!q || tipe === q.tipe) return
     if (tipe === 'isian') return ubah(q.id, { tipe, opsi: [], kunci: Array.from({ length: hitungKosong(q.pertanyaan) }, () => []) }, 0)
     if (q.tipe === 'isian')
-      return ubah(q.id, { tipe, opsi: [{ id: 'a', teks: '' }, { id: 'b', teks: '' }], kunci: [] }, 0)
+      return ubah(
+        q.id,
+        {
+          tipe,
+          opsi: [
+            { id: 'a', teks: '' },
+            { id: 'b', teks: '' },
+          ],
+          kunci: [],
+        },
+        0,
+      )
     ubah(q.id, { tipe, kunci: tipe === 'pilihan_ganda' && q.kunci.length > 1 ? [] : q.kunci }, 0)
   }
 
@@ -179,33 +202,35 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
 
   async function unggahGambar(f: File) {
     if (!q) return
-    setGalatGambar('')
-    if (!/\.(png|jpe?g|webp)$/i.test(f.name)) return setGalatGambar('Gambar harus PNG, JPG, atau WEBP.')
-    if (f.size > 5 * 1024 * 1024) return setGalatGambar('Gambar lebih dari 5 MB. Kecilkan dulu, lalu unggah ulang.')
+    const opsiId = opsiRef.current
+    const lapor = opsiId ? setGalatOpsi : setGalatGambar
+    lapor('')
+    if (!/\.(png|jpe?g|webp)$/i.test(f.name)) return lapor('Gambar harus PNG, JPG, atau WEBP.')
+    if (f.size > 5 * 1024 * 1024) return lapor('Gambar lebih dari 5 MB. Kecilkan dulu, lalu unggah ulang.')
     setMengunggah(true)
     try {
       const siap = await siapkanUnggah('gambar', f.name, bank.id)
       if (!siap.ok) throw new PesanGalat(siap.galat)
       await unggahLangsung(siap.url, f)
-      const h = await tambahGambar(q.id, siap.path, gantiRef.current)
+      const h = await tambahGambar(q.id, siap.path, gantiRef.current, opsiId)
       if (!h.ok) throw new PesanGalat(h.galat)
       setDaftar((d) => d.map((x) => (x.id === q.id ? { ...x, gambar: h.gambar, gambar_hilang: h.gambar_hilang, opsi: h.opsi } : x)))
     } catch (e) {
-      setGalatGambar(pesanDari(e, 'Gambar belum terunggah karena koneksi terputus. Coba lagi.'))
+      lapor(pesanDari(e, 'Gambar belum terunggah karena koneksi terputus. Coba lagi.'))
     } finally {
       setMengunggah(false)
     }
   }
 
-  async function buangGambar(ref: string) {
+  async function buangGambar(ref: string, lapor = setGalatGambar) {
     if (!q) return
-    setGalatGambar('')
+    lapor('')
     try {
       const h = await hapusGambar(q.id, ref)
       if (!h.ok) throw new PesanGalat(h.galat)
       setDaftar((d) => d.map((x) => (x.id === q.id ? { ...x, gambar: h.gambar, gambar_hilang: h.gambar_hilang, opsi: h.opsi } : x)))
     } catch (e) {
-      setGalatGambar(pesanDari(e, 'Gambar belum terhapus. Coba lagi.'))
+      lapor(pesanDari(e, 'Gambar belum terhapus. Coba lagi.'))
     }
   }
 
@@ -346,13 +371,41 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
             <label className="label" htmlFor="jumlah">
               Jumlah soal per tes
             </label>
-            <input id="jumlah" name="jumlah_soal_per_tes" type="number" min={1} max={500} className="input mono" defaultValue={bank.jumlah_soal_per_tes} required />
+            <input
+              id="jumlah"
+              name="jumlah_soal_per_tes"
+              type="number"
+              min={1}
+              max={500}
+              className="input mono"
+              defaultValue={bank.jumlah_soal_per_tes}
+              required
+            />
           </div>
           <div>
             <label className="label" htmlFor="durasi">
               Durasi (menit)
             </label>
             <input id="durasi" name="durasi_menit" type="number" min={1} max={600} className="input mono" defaultValue={bank.durasi_menit} required />
+          </div>
+          <div>
+            <label className="label" htmlFor="detik">
+              Waktu per soal di mode Endless (detik)
+            </label>
+            <input
+              id="detik"
+              name="detik_per_soal"
+              type="number"
+              min={10}
+              max={600}
+              className="input mono"
+              defaultValue={bank.detik_per_soal ?? DETIK_BAWAAN}
+              required
+              aria-describedby="bantuan-detik"
+            />
+            <p id="bantuan-detik" className="bantuan">
+              10 sampai 600 detik. Berlaku untuk permainan Endless yang dimulai setelah disimpan.
+            </p>
           </div>
           <label className="pilihan-saklar" style={{ gridColumn: '1 / -1' }}>
             <input type="checkbox" name="papan_simbol" defaultChecked={bank.papan_simbol} />
@@ -512,8 +565,8 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
                   onChange={(e) => ubahPertanyaan(e.target.value)}
                 />
                 <p className="bantuan" id="bantuan-pertanyaan">
-                  {q.tipe === 'isian' ? 'Tulis ___ (tiga garis bawah) untuk setiap bagian kosong. ' : ''}Rumus ditulis dengan LaTeX di antara
-                  tanda $...$ atau \(...\); rumus di baris sendiri dengan $$...$$ atau \[...\].
+                  {q.tipe === 'isian' ? 'Tulis ___ (tiga garis bawah) untuk setiap bagian kosong. ' : ''}Rumus ditulis dengan LaTeX di antara tanda
+                  $...$ atau \(...\); rumus di baris sendiri dengan $$...$$ atau \[...\].
                 </p>
                 {(adaRumus(q.pertanyaan) || adaRumus(q.konteks)) && (
                   <div className="pratinjau" style={{ marginTop: 8 }}>
@@ -549,6 +602,7 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
                                 disabled={mengunggah}
                                 onClick={() => {
                                   gantiRef.current = ref
+                                  opsiRef.current = undefined
                                   fileGambar.current?.click()
                                 }}
                               >
@@ -572,6 +626,7 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
                     disabled={mengunggah}
                     onClick={() => {
                       gantiRef.current = undefined
+                      opsiRef.current = undefined
                       fileGambar.current?.click()
                     }}
                   >
@@ -643,7 +698,13 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
                     return (
                       <div className="baris-opsi" key={o.id}>
                         <div className="urut-opsi">
-                          <button type="button" className="btn btn-ikon" aria-label={`Naikkan opsi ${h}`} disabled={k === 0} onClick={() => tukar(k - 1)}>
+                          <button
+                            type="button"
+                            className="btn btn-ikon"
+                            aria-label={`Naikkan opsi ${h}`}
+                            disabled={k === 0}
+                            onClick={() => tukar(k - 1)}
+                          >
                             <Ikon n="atas" ukuran={16} />
                           </button>
                           <button
@@ -680,6 +741,31 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
                         <button
                           type="button"
                           className="btn btn-ikon"
+                          aria-label={o.gambar ? `Ganti gambar opsi ${h}` : `Tambah gambar opsi ${h}`}
+                          title={o.gambar ? 'Ganti gambar opsi' : 'Tambah gambar opsi'}
+                          disabled={mengunggah}
+                          onClick={() => {
+                            gantiRef.current = undefined
+                            opsiRef.current = o.id
+                            fileGambar.current?.click()
+                          }}
+                        >
+                          <Ikon n="gambar" />
+                        </button>
+                        {o.gambar && (
+                          <button
+                            type="button"
+                            className="btn btn-ikon"
+                            aria-label={`Hapus gambar opsi ${h}`}
+                            title="Hapus gambar opsi"
+                            onClick={() => buangGambar(o.gambar!, setGalatOpsi)}
+                          >
+                            <Ikon n="tutup" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-ikon"
                           aria-label={`Hapus opsi ${h}`}
                           disabled={q.opsi.length <= 2}
                           onClick={() => ubahOpsi(q.opsi.filter((x) => x.id !== o.id))}
@@ -701,6 +787,15 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
                   >
                     <Ikon n="tambah" /> {q.opsi.length >= 5 ? 'Maksimal 5 opsi' : 'Tambah opsi'}
                   </button>
+                  {galatOpsi && (
+                    <p className="galat-teks" role="alert" style={{ marginTop: 0 }}>
+                      {galatOpsi}
+                    </p>
+                  )}
+                  <p className="bantuan" style={{ marginTop: 0 }}>
+                    Opsi boleh berupa gambar saja, misalnya tulisan tangan atau gambar wayang: kosongkan teksnya lalu tekan tombol gambar di barisnya.
+                    Aksara Jawa yang bisa diketik sebagai Unicode (ꦲꦏ꧀ꦱꦫ) cukup ditulis sebagai teks dan tampil dengan font aksara Jawa.
+                  </p>
                   {q.opsi.some((o) => adaRumus(o.teks)) && (
                     <div className="pratinjau">
                       <span className="kecil redup">Pratinjau opsi</span>

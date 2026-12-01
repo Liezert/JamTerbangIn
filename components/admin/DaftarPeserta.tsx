@@ -3,9 +3,10 @@ import Link from 'next/link'
 import { useRef, useState, useTransition } from 'react'
 import { aturUlangSandi, hapusPeserta } from '@/lib/aksi-admin'
 import { relatif, tanggal } from '@/lib/format'
+import { Avatar } from '../Avatar'
 import { Ikon } from '../Ikon'
 
-export type BarisPeserta = { id: string; username: string; created_at: string; percobaan: number; terakhir: string | null }
+export type BarisPeserta = { id: string; username: string; created_at: string; percobaan: number; terakhir: string | null; foto: string | null }
 
 type Aksi = { jenis: 'sandi' | 'hapus'; akun: BarisPeserta }
 
@@ -51,7 +52,14 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
           <label className="sr-only" htmlFor="cari-peserta">
             Cari peserta
           </label>
-          <input id="cari-peserta" type="search" className="input" placeholder="Cari nama pengguna" value={cari} onChange={(e) => setCari(e.target.value)} />
+          <input
+            id="cari-peserta"
+            type="search"
+            className="input"
+            placeholder="Cari nama pengguna"
+            value={cari}
+            onChange={(e) => setCari(e.target.value)}
+          />
         </div>
         <span className="kecil redup">{baris.length} peserta terdaftar</span>
       </div>
@@ -80,9 +88,7 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
                 <tr key={b.id}>
                   <td>
                     <div className="nama-berkas">
-                      <span className="avatar" style={{ width: 32, height: 32, fontSize: 13 }}>
-                        {b.username[0]}
-                      </span>
+                      <Avatar nama={b.username} foto={b.foto} />
                       <Link href={`/admin/peserta/${b.id}`}>{b.username}</Link>
                     </div>
                   </td>
@@ -121,7 +127,17 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
             {sandi ? (
               <>
                 <p>Berikan kata sandi ini kepada {aksi.akun.username}. Kata sandi hanya ditampilkan sekali, jadi catat sebelum menutup.</p>
-                <p className="mono" style={{ fontSize: 22, color: 'var(--ink)', background: 'var(--surface-2)', borderRadius: 10, padding: '10px 14px', userSelect: 'all' }}>
+                <p
+                  className="mono"
+                  style={{
+                    fontSize: 22,
+                    color: 'var(--ink)',
+                    background: 'var(--surface-2)',
+                    borderRadius: 10,
+                    padding: '10px 14px',
+                    userSelect: 'all',
+                  }}
+                >
                   {sandi}
                 </p>
               </>
