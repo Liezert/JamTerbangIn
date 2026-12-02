@@ -15,7 +15,7 @@ const jawa = Noto_Sans_Javanese({ variable: '--font-jawa', subsets: ['javanese']
 
 export const metadata: Metadata = {
   title: { default: 'JamTerbangIn', template: '%s · JamTerbangIn' },
-  description: 'Latihan ujian dari bank soal sekolahmu. Ulangi sampai nilai terbaikmu tercapai.',
+  description: 'Latihan soal dengan batas waktu dan pembahasan. Ulangi sampai lancar.',
 }
 
 export const viewport: Viewport = {

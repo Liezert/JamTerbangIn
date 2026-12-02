@@ -4,6 +4,15 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 export const PERUBAHAN: Perubahan[] = [
   {
     tanggal: '2026-12-02',
+    judul: 'Persetujuan akun',
+    isi: [
+      'Akun baru aktif setelah admin menyetujuinya. Saat daftar, tulis nama aslimu; nama panggilan juga boleh, dan hanya admin yang melihatnya.',
+      'Sudah punya akun? Saat masuk berikutnya, kamu diminta mengirim nama asli sekali, lalu menunggu persetujuan admin.',
+      'Efek suara soundboard kini bisa dipotong admin langsung di aplikasi, jadi sorakan lebih pas dan tidak kepanjangan.',
+    ],
+  },
+  {
+    tanggal: '2026-12-02',
     judul: 'Mode Duel, soundboard, dan keamanan akun',
     isi: [
       'Mode Duel: kerjakan 10 soal yang sama dengan lawan. Jawaban benar dan cepat memberi poin lebih banyak. Pemenang mendapat poin duel; mengalahkan lawan yang poinnya lebih tinggi memberi lebih banyak.',

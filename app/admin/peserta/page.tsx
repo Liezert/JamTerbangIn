@@ -9,10 +9,10 @@ export const metadata: Metadata = { title: 'Peserta' }
 
 export default async function Peserta() {
   await halamanUntuk('admin')
-  // select * supaya tetap jalan sebelum kolom diblokir_at ada (migrasi 20261203000000).
+  // select * supaya tetap jalan sebelum kolom diblokir_at dan disetujui_at ada (migrasi 20261203000000 dan 20261204000000).
   const [akun, percobaan, foto, perangkat, blokir] = await Promise.all([
-    semua<{ id: string; username: string; created_at: string; diblokir_at?: string | null }>((a, b) =>
-      db().from('users').select('*').eq('role', 'peserta').order('username').range(a, b),
+    semua<{ id: string; username: string; created_at: string; diblokir_at?: string | null; disetujui_at?: string | null; nama_asli?: string | null }>(
+      (a, b) => db().from('users').select('*').eq('role', 'peserta').order('username').range(a, b),
     ),
     semua<{ user_id: string; mulai_at: string }>((a, b) => db().from('attempts').select('user_id,mulai_at').order('id').range(a, b)),
     petaFoto(),
@@ -41,6 +41,8 @@ export default async function Peserta() {
     terakhir: ringkas.get(u.id)?.terakhir ?? null,
     foto: foto.get(u.id) ?? null,
     diblokir: !!u.diblokir_at,
+    menunggu: u.disetujui_at === null,
+    nama_asli: u.nama_asli ?? null,
     perangkat: perangkat.filter((p) => p.user_id === u.id).length,
   }))
   return (
@@ -49,8 +51,8 @@ export default async function Peserta() {
         <div>
           <h1>Peserta</h1>
           <p>
-            Akun yang mendaftar sendiri. Buka progres untuk melihat nilai dan jawaban tiap percobaan, atur ulang kata sandi jika peserta lupa, blokir
-            akun atau perangkat yang mencurigakan, atau hapus akun yang tidak dipakai.
+            Akun yang mendaftar sendiri. Setujui akun baru setelah memeriksa nama aslinya, buka progres untuk melihat nilai tiap percobaan, atur ulang
+            kata sandi jika peserta lupa, blokir akun atau perangkat yang mencurigakan, atau hapus akun yang tidak dipakai.
           </p>
         </div>
       </div>

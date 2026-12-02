@@ -436,6 +436,24 @@ export async function hapusSuara(id: string) {
   revalidatePath('/admin/suara')
 }
 
+/** Whitelist: izinkan akun peserta yang sudah mengirim nama asli untuk masuk. */
+export async function setujuiAkun(userId: string): Promise<{ galat?: string }> {
+  await aksiUntuk('admin')
+  if (!POLA_UUID.test(userId)) return { galat: 'Akun tidak ditemukan.' }
+  const { data, error } = await db()
+    .from('users')
+    .update({ disetujui_at: new Date().toISOString() })
+    .eq('id', userId)
+    .eq('role', 'peserta')
+    .not('nama_asli', 'is', null)
+    .select('id')
+  if (error) return { galat: 'Belum tersimpan. Coba lagi.' }
+  if (!data?.length) return { galat: 'Akun ini belum mengirim nama asli.' }
+  // Layout admin ikut dimuat ulang supaya lencana menu Peserta berkurang.
+  revalidatePath('/admin', 'layout')
+  return {}
+}
+
 /** Blokir atau buka blokir akun peserta. Akun yang diblokir langsung keluar dan tidak bisa masuk lagi. */
 export async function blokirAkun(userId: string, blokir: boolean): Promise<{ galat?: string }> {
   await aksiUntuk('admin')

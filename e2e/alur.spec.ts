@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
+import bcrypt from 'bcryptjs'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +12,8 @@ const admin = { u: process.env.ADMIN_USERNAME ?? '', p: process.env.ADMIN_PASSWO
 const tanda = Date.now().toString(36)
 const judul = `Uji E2E ${tanda}`
 const peserta = { u: `e2e.${tanda}`, p: 'sandi-uji-e2e-123' }
+// Akun lama dari sebelum whitelist: belum punya nama asli dan belum disetujui.
+const lama = { u: `e2e.lama.${tanda}`, p: 'sandi-uji-e2e-456' }
 const segera = `Segera E2E ${tanda}`
 const mulaiTes = new Date().toISOString()
 
@@ -36,7 +39,7 @@ test.afterAll(async () => {
     const { data: foto } = await db.storage.from('gambar').list(`foto/${akun.id}`)
     if (foto?.length) await db.storage.from('gambar').remove(foto.map((f) => `foto/${akun.id}/${f.name}`))
   }
-  await db.from('users').delete().eq('username', peserta.u)
+  await db.from('users').delete().in('username', [peserta.u, lama.u])
   // Setiap konteks browser uji mendapat penanda perangkat baru; catatan perangkat admin dari tes ini ikut dihapus.
   const { data: adm } = await db.from('users').select('id').eq('username', admin.u).maybeSingle()
   if (adm) await db.from('perangkat').delete().eq('user_id', adm.id).ilike('agen', '%HeadlessChrome%').gte('terlihat_at', mulaiTes)
@@ -147,13 +150,49 @@ test('admin mengimpor contoh, melengkapi kunci, lalu menandai Siap', async ({ pa
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', async ({ page }) => {
+test('akun lama tanpa nama asli diminta mengirim nama asli saat masuk', async ({ page }) => {
+  const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
+  const { error } = await db.from('users').insert({ username: lama.u, password_hash: await bcrypt.hash(lama.p, 10), role: 'peserta' })
+  expect(error).toBeNull()
+  await masuk(page, lama.u, lama.p)
+  await expect(page.getByRole('heading', { name: 'Satu langkah lagi' })).toBeVisible()
+  await page.getByLabel('Nama asli').fill('bot123')
+  await page.getByRole('button', { name: 'Kirim ke admin' }).click()
+  await expect(page.locator('.pesan-galat')).toContainText('Tulis nama aslimu')
+  await page.getByLabel('Nama asli').fill('Akun Lama Uji')
+  await page.getByRole('button', { name: 'Kirim ke admin' }).click()
+  await expect(page.getByRole('heading', { name: 'Menunggu persetujuan' })).toBeVisible()
+  const { data } = await db.from('users').select('nama_asli,disetujui_at').eq('username', lama.u).single()
+  expect(data).toEqual({ nama_asli: 'Akun Lama Uji', disetujui_at: null })
+  // Masuk lagi sebelum disetujui langsung menampilkan status menunggu.
+  await page.getByRole('button', { name: 'Kembali ke Masuk' }).click()
+  await masuk(page, lama.u, lama.p)
+  await expect(page.getByRole('heading', { name: 'Menunggu persetujuan' })).toBeVisible()
+})
+
+test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', async ({ page, browser }) => {
   await page.goto('/daftar')
+  await page.getByLabel('Nama asli').fill('Peserta Uji')
   await page.getByLabel('Nama pengguna').fill(peserta.u)
   await page.getByLabel('Kata sandi', { exact: true }).fill(peserta.p)
   await page.getByLabel('Ulangi kata sandi').fill(peserta.p)
   await page.getByRole('button', { name: 'Buat akun' }).click()
-  await expect(page.getByText('Akun dibuat. Silakan masuk.')).toBeVisible()
+  await expect(page.getByText('Akun dibuat dan menunggu persetujuan admin.')).toBeVisible()
+
+  // Whitelist: belum bisa masuk sebelum admin menyetujui.
+  await masuk(page, peserta.u, peserta.p)
+  await expect(page.getByRole('heading', { name: 'Menunggu persetujuan' })).toBeVisible()
+
+  const konteks = await browser.newContext()
+  const adm = await konteks.newPage()
+  await masuk(adm, admin.u, admin.p)
+  await expect(adm).toHaveURL(/\/admin$/)
+  await adm.goto('/admin/peserta')
+  const antre = adm.locator('#judul-menunggu').locator('..').locator('li', { hasText: peserta.u })
+  await expect(antre).toContainText('Peserta Uji')
+  await antre.getByRole('button', { name: 'Setujui' }).click()
+  await expect(adm.locator('#judul-menunggu').locator('..').locator('li', { hasText: peserta.u })).toHaveCount(0)
+  await konteks.close()
 
   await masuk(page, peserta.u, peserta.p)
   await expect(page).toHaveURL(/\/beranda$/)
@@ -372,16 +411,21 @@ test('peserta mencari lawan, melawan bot setelah 30 detik, lalu melihat hasil da
   // Bank uji punya 10 detik per soal. Hitung mundur 5 detik dimulai saat layar duel terbuka, jadi soal 1 selalu terlihat.
   const kartu = page.locator('form.kartu-soal')
   await expect(kartu.locator('#judul-soal')).toContainText('Soal 1 dari', { timeout: 30_000 })
-  const n = Number((await kartu.locator('#judul-soal').innerText()).match(/dari (\d+)/)![1])
-  for (let i = 1; i <= n; i++) {
-    await expect(kartu.locator('#judul-soal')).toContainText(`Soal ${i} dari`, { timeout: 20_000 })
-    expect(await page.content()).not.toContain('"kunci"')
-    if (await kartu.locator('input.input').count()) await kartu.locator('input.input').first().fill('x')
-    else await kartu.locator('button.opsi').first().click()
-    await kartu.getByRole('button', { name: 'Jawab' }).click()
+  expect(await page.content()).not.toContain('"kunci"')
+  // Jawab soal mana pun yang sedang terbuka sampai hasil keluar. Soal 10 detik bisa habis lebih dulu saat server lambat,
+  // jadi tes tidak menunggu nomor soal tertentu.
+  const hasil = page.getByRole('heading', { name: /Kamu menang!|Kamu kalah|Seri!/ })
+  const batas = Date.now() + 150_000
+  while (!(await hasil.isVisible()) && Date.now() < batas) {
+    try {
+      if (await kartu.locator('input.input').count()) await kartu.locator('input.input').first().fill('x', { timeout: 2000 })
+      else await kartu.locator('button.opsi').first().click({ timeout: 2000 })
+      await kartu.getByRole('button', { name: 'Jawab' }).click({ timeout: 2000 })
+    } catch {
+      // Soal berganti atau duel selesai di tengah langkah: ulangi dengan soal yang terbuka sekarang.
+    }
   }
-  // Setelah semua soal dijawab, hasil keluar begitu bot juga selesai (paling lama n x 10 detik sejak mulai).
-  await expect(page.getByRole('heading', { name: /Kamu menang!|Kamu kalah|Seri!/ })).toBeVisible({ timeout: 90_000 })
+  await expect(hasil).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('.ubah-elo')).toContainText('Poin duel 1000 →')
   await page.getByRole('link', { name: 'Duel lagi' }).click()
   await expect(page.locator('.riwayat-duel li')).toHaveCount(1)

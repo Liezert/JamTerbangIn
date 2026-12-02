@@ -14,22 +14,8 @@ export function KerangkaAkun({ children }: { children: ReactNode }) {
       <section className="auth-pengantar">
         <Wordmark />
         <div className="isi">
-          <h1>Latihan ujian dari bank soal sekolahmu.</h1>
-          <p>Setiap percobaan mengambil soal acak dan mendahulukan soal yang belum pernah kamu temui. Ulangi sampai nilai terbaikmu tercapai.</p>
-          <ol className="langkah">
-            <li>
-              <b>01</b>
-              <span>Pilih ujian yang sudah siap di Beranda.</span>
-            </li>
-            <li>
-              <b>02</b>
-              <span>Kerjakan soal acak dengan batas waktu. Jawaban tersimpan otomatis.</span>
-            </li>
-            <li>
-              <b>03</b>
-              <span>Lihat pembahasan, lalu ulangi dengan soal baru.</span>
-            </li>
-          </ol>
+          <h1>Latihan soal, tambah jam terbang.</h1>
+          <p>Kerjakan soal acak dengan batas waktu, baca pembahasannya, lalu ulangi sampai lancar.</p>
         </div>
         <Langit
           besar
@@ -41,7 +27,7 @@ export function KerangkaAkun({ children }: { children: ReactNode }) {
           ]}
         />
         <p className="catatan">
-          Khusus latihan ujian. Soal dikelola admin, peserta membuat akun sendiri. <Link href="/perubahan">Catatan perubahan</Link>
+          Akun baru aktif setelah disetujui admin. <Link href="/perubahan">Catatan perubahan</Link>
         </p>
       </section>
       <main className="auth-form">
@@ -60,7 +46,7 @@ export function PerangkatDiblokir() {
         <h2>Perangkat diblokir</h2>
       </div>
       <div className="pesan pesan-galat" role="alert">
-        <Ikon n="awas" /> Admin memblokir perangkat ini, jadi JamTerbangIn tidak bisa dipakai dari sini. Jika ini keliru, hubungi admin sekolahmu.
+        <Ikon n="awas" /> Admin memblokir perangkat ini, jadi JamTerbangIn tidak bisa dipakai dari sini. Jika ini keliru, hubungi admin.
       </div>
     </div>
   )
@@ -68,6 +54,62 @@ export function PerangkatDiblokir() {
 
 export function FormMasuk({ baruDaftar }: { baruDaftar: boolean }) {
   const [status, aksi] = useActionState(masuk, {})
+  if (status.menunggu)
+    return (
+      <div className="tumpuk" role="status">
+        <div className="judul-form">
+          <h2>Menunggu persetujuan</h2>
+          <p className="redup" style={{ marginTop: 8 }}>
+            Admin sedang memeriksa akun{status.username ? ` ${status.username}` : 'mu'}. Setelah disetujui, masuk dengan nama pengguna dan kata sandi
+            yang sama.
+          </p>
+        </div>
+        <form action={aksi}>
+          <button type="submit" name="ulang" className="btn btn-sekunder btn-penuh">
+            Kembali ke Masuk
+          </button>
+        </form>
+      </div>
+    )
+  if (status.token)
+    return (
+      <form action={aksi} className="tumpuk">
+        <div className="judul-form">
+          <h2>Satu langkah lagi</h2>
+          <p className="redup" style={{ marginTop: 8 }}>
+            Setiap akun kini diperiksa admin supaya JamTerbangIn bebas dari akun bot. Tulis nama aslimu untuk meminta akses.
+          </p>
+        </div>
+        {status.galat && (
+          <div className="pesan pesan-galat" role="alert">
+            <Ikon n="awas" /> {status.galat}
+          </div>
+        )}
+        <input type="hidden" name="token" value={status.token} />
+        <div>
+          <label className="label" htmlFor="nama">
+            Nama asli
+          </label>
+          <input
+            id="nama"
+            name="nama"
+            className="input"
+            autoComplete="name"
+            required
+            minLength={2}
+            maxLength={60}
+            autoFocus
+            aria-describedby="nama-bantuan"
+          />
+          <p className="bantuan" id="nama-bantuan">
+            Nama panggilan juga boleh. Hanya admin yang melihatnya.
+          </p>
+        </div>
+        <Kirim className="btn btn-primer btn-penuh" menunggu="Mengirim…">
+          Kirim ke admin
+        </Kirim>
+      </form>
+    )
   return (
     <form action={aksi} className="tumpuk">
       <div className="judul-form">
@@ -78,7 +120,7 @@ export function FormMasuk({ baruDaftar }: { baruDaftar: boolean }) {
       </div>
       {baruDaftar && !status.galat && (
         <div className="pesan pesan-sukses" role="status">
-          <Ikon n="centang" /> Akun dibuat. Silakan masuk.
+          <Ikon n="centang" /> Akun dibuat dan menunggu persetujuan admin. Kamu bisa masuk setelah disetujui.
         </div>
       )}
       {status.galat && (
@@ -114,7 +156,7 @@ export function FormMasuk({ baruDaftar }: { baruDaftar: boolean }) {
           Simpan akun di perangkat ini
         </label>
         <p className="bantuan" id="ingat-bantuan">
-          Tanpa centang, kamu otomatis keluar setelah 3 jam tidak membuka JamTerbangIn. Jangan centang di komputer sekolah atau milik orang lain.
+          Tanpa centang, kamu otomatis keluar setelah 3 jam tidak membuka JamTerbangIn. Jangan centang di komputer bersama atau milik orang lain.
         </p>
       </div>
       <Kirim className="btn btn-primer btn-penuh" menunggu="Memeriksa…">
@@ -123,9 +165,6 @@ export function FormMasuk({ baruDaftar }: { baruDaftar: boolean }) {
       <p className="redup" style={{ textAlign: 'center' }}>
         Belum punya akun? <Link href="/daftar">Daftar</Link>
       </p>
-      <div className="pesan">
-        <Ikon n="info" /> Admin masuk lewat form yang sama dengan akun admin.
-      </div>
     </form>
   )
 }
@@ -150,7 +189,7 @@ export function FormDaftar() {
       <div className="judul-form">
         <h2>Buat akun</h2>
         <p className="redup" style={{ marginTop: 8 }}>
-          Cukup nama pengguna dan kata sandi. Tidak perlu email.
+          Tidak perlu email. Akun aktif setelah admin memeriksa nama aslimu.
         </p>
       </div>
       {g.umum && (
@@ -158,6 +197,26 @@ export function FormDaftar() {
           <Ikon n="awas" /> {g.umum}
         </div>
       )}
+      <div>
+        <label className="label" htmlFor="nama">
+          Nama asli
+        </label>
+        <input
+          id="nama"
+          name="nama"
+          className="input"
+          autoComplete="name"
+          required
+          minLength={2}
+          maxLength={60}
+          defaultValue={status.nama}
+          aria-invalid={!!g.nama || undefined}
+          aria-describedby="nama-bantuan"
+        />
+        <p className={g.nama ? 'galat-teks' : 'bantuan'} id="nama-bantuan" role={g.nama ? 'alert' : undefined}>
+          {g.nama ?? 'Nama panggilan juga boleh. Hanya admin yang melihatnya, untuk memastikan akun ini milik orang sungguhan.'}
+        </p>
+      </div>
       <div>
         <label className="label" htmlFor="username">
           Nama pengguna

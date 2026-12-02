@@ -37,23 +37,26 @@ export const perangkatDiblokir = cache(async () => {
   return !error && !!data
 })
 
-/** Sesi yang sah, akunnya masih ada dan tidak diblokir, dari perangkat yang tidak diblokir. */
+/** Sesi yang sah: akunnya masih ada, disetujui admin, tidak diblokir, dan dari perangkat yang tidak diblokir. */
 export const ambilSesi = cache(async (): Promise<Sesi | null> => {
   const token = (await cookies()).get(COOKIE_SESI)?.value
   const id = token ? (await periksaToken(token))?.sub : null
   if (!id) return null
-  // select * supaya tetap jalan sebelum kolom diblokir_at ada.
+  // select * supaya tetap jalan sebelum kolom diblokir_at dan disetujui_at ada (undefined = belum dimigrasi).
+  type Baris = Sesi & { diblokir_at?: string | null; disetujui_at?: string | null }
   const [u, larang] = await Promise.all([
     db()
       .from('users')
       .select('*')
       .eq('id', id)
-      .maybeSingle<Sesi & { diblokir_at?: string | null }>()
-      .then((r) => pasti<(Sesi & { diblokir_at?: string | null }) | null>(r)),
+      .maybeSingle<Baris>()
+      .then((r) => pasti<Baris | null>(r)),
     perangkatDiblokir(),
   ])
-  // Admin tidak terkena blokir perangkat, supaya tidak bisa terkunci dari aplikasinya sendiri.
-  if (!u || u.diblokir_at || (larang && u.role !== 'admin')) return null
+  if (!u || u.diblokir_at) return null
+  // Admin tidak terkena blokir perangkat dan whitelist, supaya tidak bisa terkunci dari aplikasinya sendiri.
+  // Peserta yang belum disetujui (termasuk akun lama yang belum mengirim nama asli) keluar dan diminta melengkapinya saat masuk.
+  if (u.role !== 'admin' && (larang || u.disetujui_at === null)) return null
   return { id: u.id, username: u.username, role: u.role }
 })
 

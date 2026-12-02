@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useRef, useState, useTransition } from 'react'
-import { aturUlangSandi, blokirAkun, blokirPerangkat, cabutBlokirPerangkat, hapusPeserta } from '@/lib/aksi-admin'
+import { aturUlangSandi, blokirAkun, blokirPerangkat, cabutBlokirPerangkat, hapusPeserta, setujuiAkun } from '@/lib/aksi-admin'
 import { relatif, tanggal } from '@/lib/format'
 import { Avatar } from '../Avatar'
 import { Ikon } from '../Ikon'
@@ -14,6 +14,9 @@ export type BarisPeserta = {
   terakhir: string | null
   foto: string | null
   diblokir: boolean
+  /** Belum disetujui admin (whitelist). */
+  menunggu: boolean
+  nama_asli: string | null
   perangkat: number
 }
 export type PerangkatBlokir = { perangkat: string; username: string | null; dibuat_at: string }
@@ -36,7 +39,11 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
   const [sibuk, mulai] = useTransition()
   const dialog = useRef<HTMLDialogElement>(null)
   const q = cari.trim().toLowerCase()
-  const tampil = baris.filter((b) => !q || b.username.includes(q))
+  const tampil = baris.filter((b) => !q || b.username.includes(q) || b.nama_asli?.toLowerCase().includes(q))
+  // Hanya yang sudah mengirim nama asli yang bisa diputuskan; sisanya akun lama yang diminta mengisi nama saat masuk.
+  const siapDiputus = baris.filter((b) => b.menunggu && b.nama_asli && !b.diblokir).sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const tanpaNama = baris.filter((b) => b.menunggu && !b.nama_asli && !b.diblokir).length
+  const [galatSetuju, setGalatSetuju] = useState('')
 
   function buka(a: Aksi) {
     setAksi(a)
@@ -68,6 +75,65 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
 
   return (
     <>
+      {(siapDiputus.length > 0 || tanpaNama > 0) && (
+        <section className="kartu" aria-labelledby="judul-menunggu">
+          <h2 className="daftar-judul" id="judul-menunggu">
+            Menunggu persetujuan ({siapDiputus.length})
+          </h2>
+          {siapDiputus.length > 0 && (
+            <ul className="daftar-segera">
+              {siapDiputus.map((b) => (
+                <li key={b.id}>
+                  <div>
+                    <b>{b.nama_asli}</b>
+                    <span className="kecil redup" style={{ display: 'block' }}>
+                      <span className="mono">{b.username}</span> · daftar {relatif(b.created_at, kini).toLowerCase()} · {b.percobaan} percobaan ·{' '}
+                      {b.perangkat} perangkat
+                    </span>
+                  </div>
+                  <div className="deret-tombol">
+                    <button
+                      type="button"
+                      className="btn btn-primer"
+                      disabled={sibuk}
+                      onClick={() =>
+                        mulai(async () => {
+                          const h = await setujuiAkun(b.id)
+                          setGalatSetuju(h.galat ? `${b.username}: ${h.galat}` : '')
+                        })
+                      }
+                    >
+                      Setujui
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-teks-bahaya"
+                      onClick={() => buka({ jenis: 'perangkat', akun: b })}
+                      disabled={!b.perangkat}
+                    >
+                      Blokir perangkat
+                    </button>
+                    <button type="button" className="btn btn-teks-bahaya" onClick={() => buka({ jenis: 'hapus', akun: b })}>
+                      Hapus
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {galatSetuju && (
+            <p className="galat-teks" role="alert" style={{ padding: '0 24px' }}>
+              {galatSetuju}
+            </p>
+          )}
+          <p className="redup kecil" style={{ padding: '0 24px 24px' }}>
+            {tanpaNama > 0
+              ? `${tanpaNama} akun lain belum mengirim nama asli. Mereka diminta mengisinya saat masuk, lalu muncul di sini.`
+              : 'Akun yang disetujui bisa langsung masuk. Untuk akun bot, blokir perangkatnya supaya tidak bisa mendaftar lagi.'}
+          </p>
+        </section>
+      )}
+
       <div className="alat">
         <div className="cari">
           <Ikon n="cari" ukuran={18} />
@@ -78,7 +144,7 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
             id="cari-peserta"
             type="search"
             className="input"
-            placeholder="Cari nama pengguna"
+            placeholder="Cari nama pengguna atau nama asli"
             value={cari}
             onChange={(e) => setCari(e.target.value)}
           />
@@ -112,7 +178,12 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
                   <td>
                     <div className="nama-berkas">
                       <Avatar nama={b.username} foto={b.foto} />
-                      <Link href={`/admin/peserta/${b.id}`}>{b.username}</Link>
+                      <span>
+                        <Link href={`/admin/peserta/${b.id}`}>{b.username}</Link>
+                        <span className="kecil redup" style={{ display: 'block' }}>
+                          {b.nama_asli ?? 'Nama asli belum dikirim'}
+                        </span>
+                      </span>
                     </div>
                   </td>
                   <td className="mono">{tanggal(b.created_at)}</td>
@@ -123,6 +194,8 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
                       <span className="chip chip-salah">
                         <Ikon n="gembok" ukuran={14} /> Diblokir
                       </span>
+                    ) : b.menunggu ? (
+                      <span className="chip chip-draf">Menunggu</span>
                     ) : (
                       <span className="chip chip-netral">Aktif</span>
                     )}
@@ -168,7 +241,7 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
               {tampil.length === 0 && (
                 <tr>
                   <td colSpan={6} className="redup" style={{ textAlign: 'center', padding: 32 }}>
-                    Tidak ada peserta dengan nama itu. Periksa ejaan nama pengguna.
+                    Tidak ada peserta dengan nama itu. Periksa ejaannya.
                   </td>
                 </tr>
               )}

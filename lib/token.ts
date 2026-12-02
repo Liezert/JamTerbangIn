@@ -30,7 +30,20 @@ export const tandaTangan = (sub: string, role: Peran, ingat: boolean) =>
 export async function periksaToken(token: string) {
   try {
     const { payload } = await jwtVerify<{ role: Peran; sm?: number }>(token, rahasia(), { algorithms: ['HS256'] })
-    return payload.sub ? payload : null
+    // Token bertujuan khusus (aud) seperti tokenNama tidak pernah sah sebagai sesi.
+    return payload.sub && !payload.aud ? payload : null
+  } catch {
+    return null
+  }
+}
+
+/** Token 15 menit untuk mengirim nama asli dari halaman Masuk, setelah kata sandi terbukti benar. Bukan token sesi. */
+export const tokenNama = (sub: string) =>
+  new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setSubject(sub).setAudience('nama').setIssuedAt().setExpirationTime('15m').sign(rahasia())
+
+export async function periksaTokenNama(token: string) {
+  try {
+    return (await jwtVerify(token, rahasia(), { algorithms: ['HS256'], audience: 'nama' })).payload.sub ?? null
   } catch {
     return null
   }

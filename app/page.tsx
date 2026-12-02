@@ -19,7 +19,7 @@ export default async function Masuk({ searchParams }: PageProps<'/'>) {
   const { daftar } = await searchParams
   return (
     <KerangkaAkun>
-      <FormMasuk baruDaftar={daftar === 'berhasil'} />
+      <FormMasuk baruDaftar={daftar === 'menunggu'} />
     </KerangkaAkun>
   )
 }
