@@ -74,6 +74,16 @@ const JALUR = {
     <path d="M10 10c-1.5-2-2.8-3.333-4.583-3.333a3.333 3.333 0 0 0 0 6.666C7.2 13.333 8.5 12 10 10Zm0 0c1.5 2 2.8 3.333 4.583 3.333a3.333 3.333 0 0 0 0-6.666C12.8 6.667 11.5 8 10 10Z" />
   ),
   bulan: <path d="M16.667 11.25A6.667 6.667 0 1 1 8.75 3.333a5.417 5.417 0 0 0 7.917 7.917Z" />,
+  // Dua pedang bersilang: mode Duel.
+  duel: <path d="M3 3l10 10M11 15l4-4M13 13l3.5 3.5M17 3 7 13M9 15l-4-4M7 13l-3.5 3.5" />,
+  suara: <path d="M3.5 7.5v5h3l4.5 3.5v-12L6.5 7.5zM14 7a4 4 0 0 1 0 6M16 4.5a7.5 7.5 0 0 1 0 11" />,
+  senyap: <path d="M3.5 7.5v5h3l4.5 3.5v-12L6.5 7.5zM14 8l4 4M18 8l-4 4" />,
+  gembok: (
+    <>
+      <rect x="4" y="9" width="12" height="8.5" rx="1" />
+      <path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>
 
 export type NamaIkon = keyof typeof JALUR

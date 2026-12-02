@@ -3,6 +3,17 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 
 export const PERUBAHAN: Perubahan[] = [
   {
+    tanggal: '2026-12-02',
+    judul: 'Mode Duel, soundboard, dan keamanan akun',
+    isi: [
+      'Mode Duel: kerjakan 10 soal yang sama dengan lawan. Jawaban benar dan cepat memberi poin lebih banyak. Pemenang mendapat poin duel; mengalahkan lawan yang poinnya lebih tinggi memberi lebih banyak.',
+      'Cari lawan acak dengan poin yang mirip, atau kirim tautan tantangan ke teman. Jika 30 detik belum ada lawan, kamu bisa melawan bot.',
+      'Tonton duel yang sedang berlangsung dari Beranda dan dukung pemain favoritmu dengan soundboard. Suaranya terdengar juga oleh kedua pemain.',
+      'Opsi "Simpan akun di perangkat ini" saat masuk. Tanpa centang, kamu otomatis keluar setelah 3 jam tidak membuka JamTerbangIn.',
+      'Pergantian mode terang dan gelap kini menyebar mulus dari tombol tema.',
+    ],
+  },
+  {
     tanggal: '2026-12-01',
     judul: 'Tampilan arcade dan pangkat baru',
     isi: [

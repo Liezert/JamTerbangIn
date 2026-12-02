@@ -12,6 +12,7 @@ const tanda = Date.now().toString(36)
 const judul = `Uji E2E ${tanda}`
 const peserta = { u: `e2e.${tanda}`, p: 'sandi-uji-e2e-123' }
 const segera = `Segera E2E ${tanda}`
+const mulaiTes = new Date().toISOString()
 
 test.describe.configure({ mode: 'serial' })
 
@@ -36,6 +37,9 @@ test.afterAll(async () => {
     if (foto?.length) await db.storage.from('gambar').remove(foto.map((f) => `foto/${akun.id}/${f.name}`))
   }
   await db.from('users').delete().eq('username', peserta.u)
+  // Setiap konteks browser uji mendapat penanda perangkat baru; catatan perangkat admin dari tes ini ikut dihapus.
+  const { data: adm } = await db.from('users').select('id').eq('username', admin.u).maybeSingle()
+  if (adm) await db.from('perangkat').delete().eq('user_id', adm.id).ilike('agen', '%HeadlessChrome%').gte('terlihat_at', mulaiTes)
 })
 
 // PNG 40x40 berwarna untuk foto profil, dibuat di sini supaya tidak perlu berkas contoh.
@@ -266,7 +270,10 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
 test('admin melihat laporan soal lalu menerapkan saran jawaban', async ({ page }) => {
   await masuk(page, admin.u, admin.p)
   await expect(page).toHaveURL(/\/admin$/)
-  await page.getByRole('link', { name: /Laporan/ }).first().click()
+  await page
+    .getByRole('link', { name: /Laporan/ })
+    .first()
+    .click()
   const kartu = page.locator('.daftar-laporan li', { hasText: judul })
   await expect(kartu).toContainText('Kunci jawaban salah')
   await expect(kartu).toContainText('Laporan uji e2e.')
@@ -346,11 +353,48 @@ test('peserta berlatih di mode Praktis lalu bermain Endless', async ({ page }) =
   else await expect(page.locator('.posisi-saya')).toContainText('belum masuk peringkat Endless')
 })
 
+test('peserta mencari lawan, melawan bot setelah 30 detik, lalu melihat hasil dan poin duel', async ({ page }) => {
+  test.setTimeout(240_000)
+  await masuk(page, peserta.u, peserta.p)
+  await page.waitForURL(/beranda/)
+  await page.goto('/duel')
+  const disiapkan = page.getByRole('heading', { name: 'Mode Duel sedang disiapkan' })
+  await expect(disiapkan.or(page.locator('.elo-angka'))).toBeVisible()
+  test.skip(await disiapkan.isVisible(), 'Migrasi 20261203000000 belum dijalankan')
+  await expect(page.locator('.elo-angka')).toHaveText('1000')
+  await page.getByLabel('Bank soal').selectOption({ label: judul })
+  await page.getByRole('button', { name: 'Cari lawan' }).click()
+  await expect(page.getByRole('heading', { name: 'Mencari lawan…' })).toBeVisible()
+  await page.getByRole('button', { name: 'Lawan bot' }).click({ timeout: 45_000 })
+  await expect(page).toHaveURL(/\/duel\/[0-9a-f-]{36}$/, { timeout: 30_000 })
+  await expect(page.locator('.sisi-1')).toContainText('Bot')
+
+  // Bank uji punya 10 detik per soal. Hitung mundur 5 detik dimulai saat layar duel terbuka, jadi soal 1 selalu terlihat.
+  const kartu = page.locator('form.kartu-soal')
+  await expect(kartu.locator('#judul-soal')).toContainText('Soal 1 dari', { timeout: 30_000 })
+  const n = Number((await kartu.locator('#judul-soal').innerText()).match(/dari (\d+)/)![1])
+  for (let i = 1; i <= n; i++) {
+    await expect(kartu.locator('#judul-soal')).toContainText(`Soal ${i} dari`, { timeout: 20_000 })
+    expect(await page.content()).not.toContain('"kunci"')
+    if (await kartu.locator('input.input').count()) await kartu.locator('input.input').first().fill('x')
+    else await kartu.locator('button.opsi').first().click()
+    await kartu.getByRole('button', { name: 'Jawab' }).click()
+  }
+  // Setelah semua soal dijawab, hasil keluar begitu bot juga selesai (paling lama n x 10 detik sejak mulai).
+  await expect(page.getByRole('heading', { name: /Kamu menang!|Kamu kalah|Seri!/ })).toBeVisible({ timeout: 90_000 })
+  await expect(page.locator('.ubah-elo')).toContainText('Poin duel 1000 →')
+  await page.getByRole('link', { name: 'Duel lagi' }).click()
+  await expect(page.locator('.riwayat-duel li')).toHaveCount(1)
+})
+
 test('relawan mengirim bahan soal, admin menerima dan menerbitkan, nama relawan tampil di pratinjau ujian', async ({ browser }) => {
   const admin1 = await (await browser.newContext()).newPage()
   await masuk(admin1, admin.u, admin.p)
   await expect(admin1).toHaveURL(/\/admin$/)
-  await admin1.getByRole('link', { name: /Segera hadir/ }).first().click()
+  await admin1
+    .getByRole('link', { name: /Segera hadir/ })
+    .first()
+    .click()
   await admin1.getByLabel('Nama mata pelajaran').fill(segera)
   await admin1.getByRole('button', { name: 'Tambah' }).click()
   await expect(admin1.locator('.daftar-segera li', { hasText: segera })).toBeVisible()

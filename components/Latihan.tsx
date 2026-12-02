@@ -23,7 +23,7 @@ const LABEL: Record<Umpan['hasil'], [string, string]> = {
 }
 
 /** Satu soal dengan isian jawabannya. Setelah diperiksa, kunci dan pembahasan tampil di kartu yang sama. */
-function KartuSoal(p: {
+export function KartuSoal(p: {
   soal: SoalPublik
   jawaban: Jawaban
   ubah: (j: Jawaban) => void

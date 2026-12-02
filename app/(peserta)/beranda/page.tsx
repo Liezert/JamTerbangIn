@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Avatar } from '@/components/Avatar'
+import { DaftarDuelLangsung } from '@/components/DuelLangsung'
 import { JejakSoal } from '@/components/JejakSoal'
 import { Langit } from '@/components/Langit'
 import { BilahPangkat, LambangPangkat } from '@/components/Pangkat'
 import { Sprite } from '@/components/Piksel'
 import { db, pasti, semua } from '@/lib/db'
+import { duelLangsung } from '@/lib/duel-server'
 import { petaFoto } from '@/lib/foto'
 import { durasi } from '@/lib/format'
 import { ringkas, riwayatTerakhir, selesaikanKedaluwarsa, type Percobaan } from '@/lib/percobaan'
@@ -41,7 +43,7 @@ function TombolBank({ bank, r, kelas, pendek }: { bank: BankSiap; r: Ringkasan; 
 export default async function Beranda() {
   const s = await halamanUntuk('peserta')
   await selesaikanKedaluwarsa(s.id)
-  const [banks, percobaan, segera, foto] = await Promise.all([
+  const [banks, percobaan, segera, foto, duel] = await Promise.all([
     db()
       .from('bank_ringkas')
       .select('id,judul,mapel,jumlah_soal_per_tes,jumlah_berkunci')
@@ -59,6 +61,7 @@ export default async function Beranda() {
     ),
     rencanaBerjalan(),
     petaFoto(),
+    duelLangsung(3),
   ])
   const perBank = new Map(banks.map((b) => [b.id, ringkas(percobaan.filter((a) => a.bank_id === b.id))]))
   const terakhir = [...percobaan].reverse().find((a) => perBank.has(a.bank_id))
@@ -117,7 +120,11 @@ export default async function Beranda() {
           return (
             <section className="kartu lanjut" aria-labelledby="judul-lanjut">
               <div className="lanjut-info">
-                {r.aktif ? <span className="chip chip-aktif">Sedang dikerjakan</span> : <span className="chip chip-titik chip-siap">Siap dikerjakan</span>}
+                {r.aktif ? (
+                  <span className="chip chip-aktif">Sedang dikerjakan</span>
+                ) : (
+                  <span className="chip chip-titik chip-siap">Siap dikerjakan</span>
+                )}
                 <p className="redup" style={{ fontWeight: 600, fontSize: 14 }}>
                   Lanjutkan latihan
                 </p>
@@ -155,6 +162,21 @@ export default async function Beranda() {
             </section>
           )
         })()}
+
+      <section className="kartu" aria-labelledby="judul-duel-beranda">
+        <div className="judul-baris">
+          <div>
+            <h2 className="judul-bagian" id="judul-duel-beranda">
+              Duel berlangsung
+            </h2>
+            <p className="redup kecil">Tonton secara langsung dan kirim sorakan untuk pemain yang kamu dukung.</p>
+          </div>
+          <Link href="/duel" className="btn btn-primer">
+            Main duel
+          </Link>
+        </div>
+        <DaftarDuelLangsung duel={duel} />
+      </section>
 
       <section className="tumpuk" aria-labelledby="judul-tersedia">
         <h2 className="judul-bagian" id="judul-tersedia">

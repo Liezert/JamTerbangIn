@@ -14,6 +14,7 @@ type Nav = { href: string; label: string; ikon: NamaIkon; aktif: (p: string) => 
 const NAV: Record<Peran, Nav[]> = {
   peserta: [
     { href: '/beranda', label: 'Beranda', ikon: 'beranda', aktif: (p) => p === '/beranda' },
+    { href: '/duel', label: 'Duel', ikon: 'duel', aktif: (p) => p.startsWith('/duel') },
     { href: '/riwayat', label: 'Riwayat', ikon: 'riwayat', aktif: (p) => p.startsWith('/riwayat') || p.startsWith('/hasil') },
     { href: '/peringkat', label: 'Peringkat', ikon: 'piala', aktif: (p) => p.startsWith('/peringkat') || p.startsWith('/profil') },
   ],
@@ -22,6 +23,7 @@ const NAV: Record<Peran, Nav[]> = {
     { href: '/admin/peserta', label: 'Peserta', ikon: 'orang', aktif: (p) => p.startsWith('/admin/peserta') },
     { href: '/admin/laporan', label: 'Laporan', ikon: 'bendera', aktif: (p) => p.startsWith('/admin/laporan') },
     { href: '/admin/segera', label: 'Segera hadir', ikon: 'unggah', aktif: (p) => p.startsWith('/admin/segera') },
+    { href: '/admin/suara', label: 'Soundboard', ikon: 'suara', aktif: (p) => p.startsWith('/admin/suara') },
   ],
 }
 

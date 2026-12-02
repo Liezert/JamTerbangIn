@@ -52,6 +52,20 @@ export function KerangkaAkun({ children }: { children: ReactNode }) {
   )
 }
 
+/** Tampil di halaman Masuk dan Daftar untuk perangkat yang diblokir admin. */
+export function PerangkatDiblokir() {
+  return (
+    <div className="tumpuk">
+      <div className="judul-form">
+        <h2>Perangkat diblokir</h2>
+      </div>
+      <div className="pesan pesan-galat" role="alert">
+        <Ikon n="awas" /> Admin memblokir perangkat ini, jadi JamTerbangIn tidak bisa dipakai dari sini. Jika ini keliru, hubungi admin sekolahmu.
+      </div>
+    </div>
+  )
+}
+
 export function FormMasuk({ baruDaftar }: { baruDaftar: boolean }) {
   const [status, aksi] = useActionState(masuk, {})
   return (
@@ -93,6 +107,15 @@ export function FormMasuk({ baruDaftar }: { baruDaftar: boolean }) {
           Kata sandi
         </label>
         <IsianSandi id="password" name="password" autoComplete="current-password" />
+      </div>
+      <div>
+        <label className="centang-baris">
+          <input type="checkbox" name="ingat" aria-describedby="ingat-bantuan" />
+          Simpan akun di perangkat ini
+        </label>
+        <p className="bantuan" id="ingat-bantuan">
+          Tanpa centang, kamu otomatis keluar setelah 3 jam tidak membuka JamTerbangIn. Jangan centang di komputer sekolah atau milik orang lain.
+        </p>
       </div>
       <Kirim className="btn btn-primer btn-penuh" menunggu="Memeriksa…">
         Masuk
@@ -193,6 +216,8 @@ export function FormDaftar() {
           </p>
         )}
       </div>
+      {/* Jebakan bot: tersembunyi dari manusia dan pembaca layar. */}
+      <input type="text" name="situs" tabIndex={-1} autoComplete="off" aria-hidden="true" className="jebakan" />
       <div className="pesan">
         <Ikon n="info" /> Akun tidak memakai email. Kalau lupa kata sandi, minta admin mengatur ulang.
       </div>

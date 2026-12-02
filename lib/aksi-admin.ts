@@ -20,24 +20,33 @@ const MIME: Record<string, string> = {
 }
 const POLA_PATH_GAMBAR = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpe?g|webp)$/
 
+const EKSTENSI_SUARA = ['mp3', 'ogg', 'wav', 'm4a', 'webm']
+/** Efek suara soundboard dibatasi kecil supaya cepat dimuat di layar pemain dan penonton. */
+const BATAS_SUARA = 1024 * 1024
+
 const ekstensi = (nama: string) => nama.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? ''
 
 export type UnggahSiap = { ok: true; path: string; url: string } | { ok: false; galat: string }
 
 /** Tautan unggah langsung ke Supabase Storage, supaya file besar tidak lewat batas 4,5 MB Vercel. */
-export async function siapkanUnggah(jenis: 'impor' | 'gambar', namaFile: string, bankId?: string): Promise<UnggahSiap> {
+export async function siapkanUnggah(jenis: 'impor' | 'gambar' | 'suara', namaFile: string, bankId?: string): Promise<UnggahSiap> {
   await aksiUntuk('admin')
   const ext = ekstensi(namaFile)
   let path: string
   if (jenis === 'impor') {
     if (ext !== 'json' && ext !== 'zip') return { ok: false, galat: 'File harus berakhiran .json atau .zip.' }
     path = `masuk/${randomUUID()}.${ext}`
+  } else if (jenis === 'suara') {
+    if (!EKSTENSI_SUARA.includes(ext)) return { ok: false, galat: 'Efek suara harus MP3, OGG, WAV, M4A, atau WEBM.' }
+    path = `suara/${randomUUID()}.${ext}`
   } else {
     if (!['png', 'jpg', 'jpeg', 'webp'].includes(ext)) return { ok: false, galat: 'Gambar harus PNG, JPG, atau WEBP.' }
     if (!bankId || !POLA_UUID.test(bankId)) return { ok: false, galat: 'Bank soal tidak ditemukan.' }
     path = `${bankId}/${randomUUID()}.${ext}`
   }
-  const { data, error } = await db().storage.from(jenis).createSignedUploadUrl(path)
+  const { data, error } = await db()
+    .storage.from(jenis === 'suara' ? 'gambar' : jenis)
+    .createSignedUploadUrl(path)
   if (error || !data) return { ok: false, galat: 'Tautan unggah belum bisa dibuat. Coba lagi.' }
   return { ok: true, path, url: data.signedUrl }
 }
@@ -390,4 +399,90 @@ export async function hapusSoal(questionId: string): Promise<{ ok: boolean; gala
   await sentuhBank(q.bank_id)
   revalidatePath('/admin')
   return { ok: true }
+}
+
+/** Simpan efek suara soundboard yang sudah diunggah ke bucket gambar, folder suara/. */
+export async function simpanSuara(path: string, nama: string): Promise<{ galat?: string }> {
+  await aksiUntuk('admin')
+  if (!/^suara\/[0-9a-f-]{36}\.(mp3|ogg|wav|m4a|webm)$/.test(String(path))) return { galat: 'Berkas tidak dikenal. Unggah ulang.' }
+  const gudang = db().storage.from('gambar')
+  const n = String(nama ?? '').trim()
+  if (!n || n.length > 30) {
+    await gudang.remove([path])
+    return { galat: 'Nama suara harus 1 sampai 30 karakter.' }
+  }
+  const berkas = path.split('/')[1]
+  const { data } = await gudang.list('suara', { search: berkas })
+  const b = data?.find((f) => f.name === berkas)
+  if (!b) return { galat: 'Berkas belum sampai di server. Coba lagi.' }
+  if ((b.metadata?.size ?? 0) > BATAS_SUARA) {
+    await gudang.remove([path])
+    return { galat: 'Berkas lebih dari 1 MB. Potong suaranya supaya lebih pendek.' }
+  }
+  const { error } = await db().from('suara').insert({ nama: n, path })
+  if (error) {
+    await gudang.remove([path])
+    return { galat: error.code === 'PGRST205' ? 'Soundboard belum tersedia. Jalankan migrasi terbaru.' : 'Suara belum tersimpan. Coba lagi.' }
+  }
+  revalidatePath('/admin/suara')
+  return {}
+}
+
+export async function hapusSuara(id: string) {
+  await aksiUntuk('admin')
+  if (!POLA_UUID.test(id)) return
+  const { data } = await db().from('suara').delete().eq('id', id).select('path')
+  if (data?.[0]) await db().storage.from('gambar').remove([data[0].path])
+  revalidatePath('/admin/suara')
+}
+
+/** Blokir atau buka blokir akun peserta. Akun yang diblokir langsung keluar dan tidak bisa masuk lagi. */
+export async function blokirAkun(userId: string, blokir: boolean): Promise<{ galat?: string }> {
+  await aksiUntuk('admin')
+  if (!POLA_UUID.test(userId)) return { galat: 'Akun tidak ditemukan.' }
+  const { data, error } = await db()
+    .from('users')
+    .update({ diblokir_at: blokir ? new Date().toISOString() : null })
+    .eq('id', userId)
+    .eq('role', 'peserta')
+    .select('id')
+  if (error?.code === 'PGRST204' || error?.code === '42703') return { galat: 'Fitur blokir belum tersedia. Jalankan migrasi terbaru.' }
+  if (error || !data?.length) return { galat: 'Belum tersimpan. Coba lagi.' }
+  if (blokir) await db().from('duel_antrean').delete().eq('user_id', userId)
+  revalidatePath('/admin/peserta')
+  return {}
+}
+
+/**
+ * Blokir semua perangkat yang pernah dipakai akun ini, sekaligus memblokir akunnya. Perangkat yang juga pernah dipakai
+ * admin tidak ikut diblokir, supaya admin tidak mengunci dirinya sendiri.
+ */
+export async function blokirPerangkat(userId: string): Promise<{ jumlah?: number; galat?: string }> {
+  const admin = await aksiUntuk('admin')
+  if (!POLA_UUID.test(userId)) return { galat: 'Akun tidak ditemukan.' }
+  const u = pasti<{ username: string } | null>(await db().from('users').select('username').eq('id', userId).eq('role', 'peserta').maybeSingle())
+  if (!u) return { galat: 'Akun tidak ditemukan.' }
+  const r = await db().from('perangkat').select('perangkat,user_id').in('user_id', [userId, admin.id])
+  if (r.error) return { galat: 'Fitur blokir perangkat belum tersedia. Jalankan migrasi terbaru.' }
+  const baris = pasti<{ perangkat: string; user_id: string }[]>(r)
+  const milikAdmin = new Set(baris.filter((x) => x.user_id === admin.id).map((x) => x.perangkat))
+  const ids = [...new Set(baris.filter((x) => x.user_id === userId && !milikAdmin.has(x.perangkat)).map((x) => x.perangkat))]
+  if (ids.length) {
+    const { error } = await db()
+      .from('perangkat_blokir')
+      .upsert(
+        ids.map((perangkat) => ({ perangkat, username: u.username })),
+        { onConflict: 'perangkat', ignoreDuplicates: true },
+      )
+    if (error) return { galat: 'Perangkat belum diblokir. Coba lagi.' }
+  }
+  const akun = await blokirAkun(userId, true)
+  if (akun.galat) return akun
+  return { jumlah: ids.length }
+}
+
+export async function cabutBlokirPerangkat(perangkat: string) {
+  await aksiUntuk('admin')
+  if (POLA_UUID.test(perangkat)) await db().from('perangkat_blokir').delete().eq('perangkat', perangkat)
+  revalidatePath('/admin/peserta')
 }
