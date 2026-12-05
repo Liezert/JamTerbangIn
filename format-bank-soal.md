@@ -97,6 +97,14 @@ Notasi yang umum di soal matematika (tulis seperti ini di dalam penanda rumus):
 | Matriks | `\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}` |
 | Sistem persamaan | `\begin{cases} x + y = 3 \\ x - y = 1 \end{cases}` |
 
+## Kode program
+
+Potongan kode di `konteks`, `pertanyaan`, teks opsi, dan `pembahasan` ditulis seperti Markdown. Kode tampil dengan huruf monospace, indentasi utuh, dan pewarnaan sintaks sederhana. Isi kode tidak diproses sebagai rumus, jadi `$` di dalam kode tetap tampil apa adanya.
+
+- Kode beberapa baris: baris ```` ```python ````, lalu kodenya, lalu baris ```` ``` ````. Nama bahasa (misalnya `python`, `cpp`, `java`, `javascript`, `pascal`) tampil sebagai label dan boleh dikosongkan.
+- Kode di dalam kalimat: apit dengan satu backtick, misalnya `` `print(x)` ``.
+- Di dalam JSON, ganti baris ditulis `\n` dan tanda kutip di dalam kode ditulis `\"`, misalnya `"pertanyaan": "Apa keluaran kode berikut?\n```python\nfor i in range(3):\n    print(i)\n```"`.
+
 ## Kesalahan yang membuat file ditolak
 
 - `format` atau `versi` salah.

@@ -61,7 +61,7 @@ function Jawaban({ q, nilai }: { q: SoalLaporan; nilai: unknown[] }) {
 /** Cuplikan pertanyaan tanpa penanda LaTeX, supaya daftar tetap ringkas. */
 const cuplikan = (teks: string) => {
   const polos = pecahRumus(teks)
-    .map((p) => ('teks' in p ? p.teks : p.rumus))
+    .map((p) => ('teks' in p ? p.teks : 'rumus' in p ? p.rumus : p.kode))
     .join('')
     .replace(/\s+/g, ' ')
     .trim()

@@ -1,6 +1,6 @@
 import katex from 'katex'
 import type { ReactNode } from 'react'
-import { pecahRumus } from '@/lib/rumus'
+import { pecahRumus, sorotKode } from '@/lib/rumus'
 
 /** Rangkaian aksara Jawa (blok Unicode U+A980 sampai U+A9DF), boleh berisi spasi di tengahnya. */
 const POLA_JAWA = /([ꦀ-꧟](?:[ꦀ-꧟\s]*[ꦀ-꧟])?)/
@@ -21,7 +21,32 @@ export function Teks({
   let k = 0
   let kosong = 0
   for (const p of pecahRumus(isi)) {
-    if ('rumus' in p) {
+    if ('kode' in p) {
+      const isiKode = sorotKode(p.kode, p.bahasa).map((t, i) =>
+        t.jenis ? (
+          <span key={i} className={`sk-${t.jenis}`}>
+            {t.teks}
+          </span>
+        ) : (
+          t.teks
+        ),
+      )
+      if (!p.blok)
+        bagian.push(
+          <code key={k++} className="kode-sebaris">
+            {isiKode}
+          </code>,
+        )
+      else {
+        // Di dalam tombol opsi (as="span") tidak boleh ada <pre>, jadi blok kode memakai span bergaya blok.
+        const Blok = Tag === 'span' ? 'span' : 'pre'
+        bagian.push(
+          <Blok key={k++} className="kode-blok" data-bahasa={p.bahasa || undefined} translate="no">
+            <code>{isiKode}</code>
+          </Blok>,
+        )
+      }
+    } else if ('rumus' in p) {
       const html = katex.renderToString(p.rumus, {
         displayMode: p.blok,
         throwOnError: false,

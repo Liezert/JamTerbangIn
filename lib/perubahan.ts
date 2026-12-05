@@ -3,6 +3,14 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 
 export const PERUBAHAN: Perubahan[] = [
   {
+    tanggal: '2026-12-06',
+    judul: 'Kode program di soal',
+    isi: [
+      'Soal, pilihan jawaban, dan pembahasan kini bisa memuat potongan kode program yang tampil rapi: huruf monospace, indentasi utuh, dan warna sintaks.',
+      'Admin bisa menulis kode di editor dengan ```python di baris sebelum kode dan ``` sesudahnya, atau `kode` di dalam kalimat, lalu melihat pratinjaunya langsung.',
+    ],
+  },
+  {
     tanggal: '2026-12-02',
     judul: 'Persetujuan akun',
     isi: [

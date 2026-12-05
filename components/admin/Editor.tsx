@@ -566,7 +566,8 @@ export function Editor({ bank, soal: awal, urlDasar, soalAwal }: { bank: Bank; s
                 />
                 <p className="bantuan" id="bantuan-pertanyaan">
                   {q.tipe === 'isian' ? 'Tulis ___ (tiga garis bawah) untuk setiap bagian kosong. ' : ''}Rumus ditulis dengan LaTeX di antara tanda
-                  $...$ atau \(...\); rumus di baris sendiri dengan $$...$$ atau \[...\].
+                  $...$ atau \(...\); rumus di baris sendiri dengan $$...$$ atau \[...\]. Kode program ditulis di antara baris ```python dan ```, atau
+                  `kode` di dalam kalimat.
                 </p>
                 {(adaRumus(q.pertanyaan) || adaRumus(q.konteks)) && (
                   <div className="pratinjau" style={{ marginTop: 8 }}>

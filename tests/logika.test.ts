@@ -3,7 +3,7 @@ import { cekPeran, halamanAwal, type Sesi } from '../lib/peran'
 import { batasi, letak, zMaks } from '../lib/potong'
 import { dihitung, pangkat, susunPeringkat, targetNaik, type PercobaanSelesai } from '../lib/peringkat'
 import { kunciDariSaran, rapikanSaran } from '../lib/laporan'
-import { pecahRumus } from '../lib/rumus'
+import { pecahRumus, sorotKode } from '../lib/rumus'
 import { hitungNilai, jawabanSah, nilaiJawaban, punyaKunci, soalPublik, type Hasil, type Soal } from '../lib/soal'
 import { undiSoal } from '../lib/undian'
 
@@ -308,5 +308,31 @@ describe('saran jawaban dari laporan', () => {
     expect(kunciDariSaran(kcSaran, ['a', 'd'])).toEqual(['a', 'd'])
     expect(kunciDariSaran(isianSaran, ['Bogor', ''])).toEqual([['Bandung', 'Bogor'], ['Surabaya']])
     expect(kunciDariSaran(isianSaran, ['bandung', 'Malang'])).toEqual([['Bandung'], ['Surabaya', 'Malang']])
+  })
+})
+
+describe('kode di soal', () => {
+  it('blok ``` dan kode sebaris dipisah, isinya tidak dianggap rumus', () => {
+    const isi = 'Perhatikan kode:\n```python\nharga = "$5"\nprint(harga)\n```\nNilai `x` adalah $2$.'
+    expect(pecahRumus(isi)).toEqual([
+      { teks: 'Perhatikan kode:' },
+      { kode: 'harga = "$5"\nprint(harga)', bahasa: 'python', blok: true },
+      { teks: 'Nilai ' },
+      { kode: 'x', bahasa: '', blok: false },
+      { teks: ' adalah ' },
+      { rumus: '2', blok: false },
+      { teks: '.' },
+    ])
+  })
+
+  it('pewarnaan sintaks mengenali kata kunci, string, angka, dan komentar', () => {
+    const t = sorotKode('for i in range(3): # ulang\n  print("hai", i)', 'python')
+    const jenis = (j: string) => t.filter((x) => x.jenis === j).map((x) => x.teks)
+    expect(jenis('kunci')).toEqual(['for', 'in', 'range', 'print'])
+    expect(jenis('angka')).toEqual(['3'])
+    expect(jenis('komentar')).toEqual(['# ulang'])
+    expect(jenis('string')).toEqual(['"hai"'])
+    expect(t.map((x) => x.teks).join('')).toBe('for i in range(3): # ulang\n  print("hai", i)')
+    expect(sorotKode('int x = 1; // c', 'cpp').filter((x) => x.jenis === 'komentar').map((x) => x.teks)).toEqual(['// c'])
   })
 })
