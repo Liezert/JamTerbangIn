@@ -4,7 +4,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { db, pasti } from './db'
 import { halamanAwal, POLA_USERNAME, rapikanNama, type Sesi } from './peran'
-import { buatSesi, catatPerangkat, hapusSesi, infoPerangkat, perangkatDiblokir } from './sesi'
+import { buatSesi, catatPerangkat, hapusSesi, idPerangkat, infoPerangkat, perangkatDiblokir } from './sesi'
 import { periksaTokenNama, tokenNama } from './token'
 
 const PESAN_GAGAL = 'Nama pengguna atau kata sandi salah.'
@@ -40,19 +40,41 @@ export async function masuk(_: StatusMasuk, form: FormData): Promise<StatusMasuk
   const ip = (await headers()).get('x-forwarded-for')?.split(',')[0].trim() || 'tanpa-ip'
   const kunciIp = `ip:${ip}`
   const kunciNama = `user:${username}`
+  const perangkat = await idPerangkat()
+  const kunciPerangkat = `perangkat:${perangkat}:${username}`
   const sejak = new Date(Date.now() - JENDELA_MENIT * 60_000).toISOString()
 
-  const [gagalIp, gagalNama] = await Promise.all([hitungGagal(kunciIp, sejak), hitungGagal(kunciNama, sejak)])
-  if (gagalIp >= BATAS_PER_IP || gagalNama >= BATAS_PER_NAMA)
+  // Semua query jalan apa pun hasilnya, supaya lama proses tidak membocorkan akun mana yang ada.
+  const [gagalIp, gagalNama, gagalPerangkat, u, dipakai] = await Promise.all([
+    hitungGagal(kunciIp, sejak),
+    hitungGagal(kunciNama, sejak),
+    perangkat ? hitungGagal(kunciPerangkat, sejak) : 0,
+    db()
+      .from('users')
+      .select('*')
+      .eq('username', username)
+      .maybeSingle<Akun>()
+      .then((r) => pasti<Akun | null>(r)),
+    perangkat
+      ? db()
+          .from('perangkat')
+          .select('user_id')
+          .eq('perangkat', perangkat)
+          .then((r) => (r.data ?? []) as { user_id: string }[])
+      : [],
+  ])
+  // Perangkat yang pernah berhasil masuk ke akun ini punya hitungan sendiri. Orang yang sengaja salah sandi atas nama
+  // pengguna ini (misalnya admin) hanya mengunci perangkat asing, bukan pemilik akun di perangkatnya sendiri.
+  const dikenal = !!u && dipakai.some((p) => p.user_id === u.id)
+  if (dikenal ? gagalPerangkat >= BATAS_PER_NAMA : gagalIp >= BATAS_PER_IP || gagalNama >= BATAS_PER_NAMA)
     return { username, galat: `Terlalu banyak percobaan masuk. Tunggu ${JENDELA_MENIT} menit, lalu coba lagi.` }
 
-  const u = pasti(await db().from('users').select('*').eq('username', username).maybeSingle<Akun>())
   const cocok = await bcrypt.compare(password, u?.password_hash ?? HASH_PALSU)
   if (!u || !cocok) {
     pasti(
       await db()
         .from('login_gagal')
-        .insert([{ kunci: kunciIp }, { kunci: kunciNama }]),
+        .insert([{ kunci: kunciIp }, { kunci: kunciNama }, ...(dikenal ? [{ kunci: kunciPerangkat }] : [])]),
     )
     await db()
       .from('login_gagal')
@@ -60,7 +82,7 @@ export async function masuk(_: StatusMasuk, form: FormData): Promise<StatusMasuk
       .lt('created_at', new Date(Date.now() - 86_400_000).toISOString())
     return { username, galat: PESAN_GAGAL }
   }
-  await db().from('login_gagal').delete().eq('kunci', kunciNama)
+  await db().from('login_gagal').delete().in('kunci', [kunciNama, kunciPerangkat])
   if (u.diblokir_at) return { username, galat: 'Akun ini diblokir admin.' }
   if (u.role !== 'admin' && (await perangkatDiblokir())) return { username, galat: DIBLOKIR }
   // Whitelist: peserta masuk hanya setelah admin menyetujui. Sebelum migrasi 20261204000000 kolomnya undefined, jadi lolos.

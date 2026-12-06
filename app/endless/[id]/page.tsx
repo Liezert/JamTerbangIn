@@ -5,7 +5,7 @@ import { MulaiTes } from '@/components/Form'
 import { Endless } from '@/components/Latihan'
 import { Wordmark } from '@/components/Shell'
 import { db, pasti } from '@/lib/db'
-import { keadaanDari, muatPeringkatEndless, muatPermainan, permainanMilik, publikAcak, umpanDari } from '@/lib/endless-server'
+import { keadaanDari, muatPeringkatEndless, muatPermainan, normalBerjalan, permainanMilik, publikAcak, umpanDari } from '@/lib/endless-server'
 import { halamanUntuk } from '@/lib/sesi'
 
 export const metadata: Metadata = { title: 'Mode Endless' }
@@ -28,7 +28,9 @@ export default async function HalamanEndless({ params }: PageProps<'/endless/[id
 
   if (!p.selesai_at || m.habis) {
     // Soal yang waktunya habis saat ditinggal ditampilkan dulu beserta kuncinya, seperti saat waktu habis di layar.
-    const lalu = m.habis ? { soal: publikAcak(m.habis), jawaban: null, umpan: umpanDari(m.habis, 'habis') } : null
+    // Tidak ditampilkan selama try out Normal di bank ini berjalan, supaya kuncinya tidak bisa dicontek.
+    const lalu =
+      m.habis && !(await normalBerjalan(s.id, bank.id)) ? { soal: publikAcak(m.habis), jawaban: null, umpan: umpanDari(m.habis, 'habis') } : null
     return (
       <Endless
         id={p.id}

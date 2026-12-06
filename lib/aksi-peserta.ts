@@ -11,14 +11,13 @@ import {
   riwayatTerakhir,
   selesaikanKedaluwarsa,
   soalBank,
+  TENGGANG_MS,
   type Bank,
 } from './percobaan'
 import { alasanSah, pesanGalatLaporan, rapikanSaran } from './laporan'
 import { aksiUntuk } from './sesi'
 import { jawabanSah, type Jawaban, type Soal } from './soal'
 import { acak, undiSoal } from './undian'
-
-const TENGGANG_MS = 10_000
 
 async function percobaanAktif(userId: string, bankId: string) {
   return pasti(

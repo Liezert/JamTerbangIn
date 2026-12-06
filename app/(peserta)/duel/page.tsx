@@ -65,6 +65,8 @@ export default async function LobiDuel() {
       .from('users')
       .select('id,username,elo,duel_jumlah')
       .eq('role', 'peserta')
+      .is('diblokir_at', null)
+      .not('disetujui_at', 'is', null)
       .gt('duel_jumlah', 0)
       .order('elo', { ascending: false })
       .limit(10)

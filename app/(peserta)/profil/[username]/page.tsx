@@ -26,7 +26,14 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
   const { username } = await params
   if (!POLA_USERNAME.test(username)) notFound()
   const akun = pasti<{ id: string; username: string; created_at: string } | null>(
-    await db().from('users').select('id,username,created_at').eq('username', username).eq('role', 'peserta').maybeSingle(),
+    await db()
+      .from('users')
+      .select('id,username,created_at')
+      .eq('username', username)
+      .eq('role', 'peserta')
+      .is('diblokir_at', null)
+      .not('disetujui_at', 'is', null)
+      .maybeSingle(),
   )
   if (!akun) notFound()
   const milikSendiri = akun.id === s.id

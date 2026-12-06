@@ -4,6 +4,14 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 export const PERUBAHAN: Perubahan[] = [
   {
     tanggal: '2026-12-06',
+    judul: 'Perbaikan keamanan akun',
+    isi: [
+      'Salah sandi berulang dari perangkat lain tidak lagi mengunci kamu di perangkat yang biasa kamu pakai untuk masuk.',
+      'Akun yang diblokir atau belum disetujui admin tidak lagi tampil di peringkat, profil, dan papan poin duel.',
+    ],
+  },
+  {
+    tanggal: '2026-12-06',
     judul: 'Kode program di soal',
     isi: [
       'Soal, pilihan jawaban, dan pembahasan kini bisa memuat potongan kode program yang tampil rapi: huruf monospace, indentasi utuh, dan warna sintaks.',

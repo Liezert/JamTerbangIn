@@ -1,7 +1,7 @@
 import 'server-only'
 import { db, pasti, semua, urlGambar } from './db'
 import { batasSoal, langkah, lewatWaktu, type HasilLatihan, type KeadaanEndless, type Permainan, type Umpan } from './endless'
-import { KOLOM_SOAL, POLA_UUID } from './percobaan'
+import { KOLOM_SOAL, POLA_UUID, TENGGANG_MS } from './percobaan'
 import { susunPeringkatEndless, type SkorEndless } from './peringkat'
 import { soalPublik, type Soal } from './soal'
 import { acak } from './undian'
@@ -30,7 +30,9 @@ export async function muatPeringkatEndless(bankId: string) {
   const cek = await db().from('endless').select('id').limit(1)
   if (belumDimigrasi(cek.error)) return null
   const [akun, skor] = await Promise.all([
-    semua<{ id: string; username: string }>((a, b) => db().from('users').select('id,username').eq('role', 'peserta').order('id').range(a, b)),
+    semua<{ id: string; username: string }>((a, b) =>
+      db().from('users').select('id,username').eq('role', 'peserta').is('diblokir_at', null).not('disetujui_at', 'is', null).order('id').range(a, b),
+    ),
     semua<SkorEndless>((a, b) =>
       db().from('endless').select('user_id,skor,dijawab,skor_at').eq('bank_id', bankId).gt('skor', 0).order('id').range(a, b),
     ),
@@ -54,7 +56,8 @@ export const soalSatu = async (id: string) => pasti(await db().from('questions')
 
 /**
  * Selama try out Normal di bank ini berjalan, Praktis dan Endless tidak membuka kunci jawaban,
- * supaya kunci tidak bisa dicontek dari tab lain.
+ * supaya kunci tidak bisa dicontek dari tab lain. Jendelanya sama dengan simpanJawaban (batas_at + tenggang),
+ * supaya kunci tidak terbuka selagi jawaban masih diterima.
  */
 export async function normalBerjalan(userId: string, bankId: string) {
   const r = pasti<{ id: string }[]>(
@@ -64,7 +67,7 @@ export async function normalBerjalan(userId: string, bankId: string) {
       .eq('user_id', userId)
       .eq('bank_id', bankId)
       .is('selesai_at', null)
-      .gt('batas_at', new Date().toISOString())
+      .gt('batas_at', new Date(Date.now() - TENGGANG_MS).toISOString())
       .limit(1),
   )
   return r.length > 0

@@ -27,6 +27,9 @@ export async function periksaPraktis(questionId: string, jawaban: unknown): Prom
   const q = await soalSatu(questionId)
   if (!q?.punya_kunci) return { galat: 'Soal ini baru saja diubah atau dihapus admin. Lanjut ke soal berikutnya.' }
   if (!jawabanSah(q, jawaban)) return { galat: 'Bentuk jawaban tidak sesuai soal.' }
+  // Bank yang belum terbit atau ditarik ke draf tidak membuka kunci, walau ID soalnya tersimpan dari kunjungan lama.
+  const bank = pasti(await db().from('banks').select('status').eq('id', q.bank_id).maybeSingle<Pick<Bank, 'status'>>())
+  if (bank?.status !== 'siap') return { galat: 'Bank soal ini belum siap dikerjakan. Pilih ujian lain di Beranda.' }
   if (await normalBerjalan(s.id, q.bank_id)) return { galat: DIKUNCI }
   const main = await permainanAktif(s.id, q.bank_id)
   if (main?.soal_mulai_at && main.urutan[main.posisi] === q.id) return { galat: 'Soal ini sedang terbuka di mode Endless. Jawab di sana dulu.' }

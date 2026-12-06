@@ -14,6 +14,8 @@ const judul = `Uji E2E ${tanda}`
 const peserta = { u: `e2e.${tanda}`, p: 'sandi-uji-e2e-123' }
 // Akun lama dari sebelum whitelist: belum punya nama asli dan belum disetujui.
 const lama = { u: `e2e.lama.${tanda}`, p: 'sandi-uji-e2e-456' }
+// Akun untuk tes penguncian login, terpisah supaya peserta utama tidak ikut terkunci 15 menit.
+const kunci = { u: `e2e.kunci.${tanda}`, p: 'sandi-uji-e2e-789' }
 const segera = `Segera E2E ${tanda}`
 const mulaiTes = new Date().toISOString()
 
@@ -39,7 +41,8 @@ test.afterAll(async () => {
     const { data: foto } = await db.storage.from('gambar').list(`foto/${akun.id}`)
     if (foto?.length) await db.storage.from('gambar').remove(foto.map((f) => `foto/${akun.id}/${f.name}`))
   }
-  await db.from('users').delete().in('username', [peserta.u, lama.u])
+  await db.from('users').delete().in('username', [peserta.u, lama.u, kunci.u])
+  await db.from('login_gagal').delete().like('kunci', `%:${kunci.u}`)
   // Setiap konteks browser uji mendapat penanda perangkat baru; catatan perangkat admin dari tes ini ikut dihapus.
   const { data: adm } = await db.from('users').select('id').eq('username', admin.u).maybeSingle()
   if (adm) await db.from('perangkat').delete().eq('user_id', adm.id).ilike('agen', '%HeadlessChrome%').gte('terlihat_at', mulaiTes)
@@ -168,6 +171,37 @@ test('akun lama tanpa nama asli diminta mengirim nama asli saat masuk', async ({
   await page.getByRole('button', { name: 'Kembali ke Masuk' }).click()
   await masuk(page, lama.u, lama.p)
   await expect(page.getByRole('heading', { name: 'Menunggu persetujuan' })).toBeVisible()
+})
+
+test('salah sandi berulang dari perangkat lain tidak mengunci pemilik akun di perangkatnya sendiri', async ({ page, browser }) => {
+  const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
+  const { error } = await db.from('users').insert({
+    username: kunci.u,
+    password_hash: await bcrypt.hash(kunci.p, 10),
+    role: 'peserta',
+    nama_asli: 'Uji Kunci',
+    disetujui_at: new Date().toISOString(),
+  })
+  expect(error).toBeNull()
+  // Pemilik pernah masuk dari perangkat ini, lalu sesinya berakhir.
+  await masuk(page, kunci.u, kunci.p)
+  await expect(page).toHaveURL(/\/beranda$/)
+  await page.context().clearCookies({ name: 'jt_sesi' })
+
+  // Orang lain menebak dari perangkat asing sampai terkunci, walau akhirnya memakai sandi yang benar.
+  const lain = await browser.newContext()
+  const tebak = await lain.newPage()
+  for (let i = 0; i < 5; i++) {
+    await masuk(tebak, kunci.u, `tebakan-${i}`)
+    await expect(tebak.locator('.pesan-galat')).toHaveText('Nama pengguna atau kata sandi salah.')
+  }
+  await masuk(tebak, kunci.u, kunci.p)
+  await expect(tebak.locator('.pesan-galat')).toContainText('Terlalu banyak percobaan masuk')
+  await lain.close()
+
+  // Pemilik tetap bisa masuk dari perangkatnya sendiri.
+  await masuk(page, kunci.u, kunci.p)
+  await expect(page).toHaveURL(/\/beranda$/)
 })
 
 test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', async ({ page, browser }) => {

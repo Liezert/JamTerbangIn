@@ -36,6 +36,8 @@ export type Bank = {
 }
 
 export const POLA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Jawaban try out Normal masih diterima sampai batas_at + tenggang ini (jaringan lambat). */
+export const TENGGANG_MS = 10_000
 export const KOLOM_SOAL = 'id,bank_id,kode,urutan,tipe,konteks,pertanyaan,gambar,opsi,kunci,pembahasan,acak_opsi,punya_kunci,gambar_hilang'
 
 export const soalBank = (bankId: string) =>
