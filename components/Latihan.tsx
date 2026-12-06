@@ -5,9 +5,12 @@ import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode
 import { akhiriEndless, jawabEndless, lanjutEndless, periksaPraktis } from '@/lib/aksi-latihan'
 import type { KeadaanEndless, Umpan } from '@/lib/endless'
 import { huruf, normalisasi, type Jawaban, type SoalPublik } from '@/lib/soal'
+import { labelStik, TOMBOL, TOMBOL_OPSI } from '@/lib/stik'
 import { acak } from '@/lib/undian'
 import { GambarSoal } from './GambarSoal'
 import { Ikon } from './Ikon'
+import { DeretStik, IkonStik, LencanaStik } from './LencanaStik'
+import { getar, useStik } from './useStik'
 import { PapanSimbol } from './PapanSimbol'
 import { Wordmark } from './Shell'
 import { Teks } from './Teks'
@@ -63,6 +66,21 @@ export function KartuSoal(p: {
     return () => window.removeEventListener('keydown', tekan)
   }, [soal, umpan])
 
+  // Stik PlayStation/Xbox: tombol muka dan L1/LB memilih opsi; Options/Menu menekan tombol utama kartu (Periksa, Jawab,
+  // Soal berikutnya). Setelah jawaban diperiksa, silang/A juga melanjutkan, karena opsi sudah tidak bisa dipilih.
+  const form = useRef<HTMLFormElement>(null)
+  const stik = useStik((t, gp) => {
+    if (document.querySelector('dialog[open]')) return
+    const utama = () => form.current?.querySelector<HTMLButtonElement>('.aksi-latihan .btn-primer:not(:disabled)')?.click()
+    if (t === TOMBOL.mulai || (umpan && t === TOMBOL.bawah)) return utama()
+    const o = umpan || soal.tipe === 'isian' ? undefined : soal.opsi[TOMBOL_OPSI.indexOf(t)]
+    if (o) {
+      pilih(o.id)
+      getar(gp)
+    }
+  })
+  const label = stik ? labelStik(stik) : null
+
   const isiOpsi = (o: SoalPublik['opsi'][number], k: number) => (
     <span className="isi">
       <Teks isi={o.teks} as="span" />
@@ -72,6 +90,7 @@ export function KartuSoal(p: {
 
   return (
     <form
+      ref={form}
       className="kartu kartu-soal"
       aria-labelledby="judul-soal"
       onSubmit={(e) => {
@@ -153,6 +172,12 @@ export function KartuSoal(p: {
                 </span>
                 <span className="sr-only">Opsi {huruf(k)}:</span>
                 {isiOpsi(o, k)}
+                {label && k < label.opsi.length && (
+                  <span className="tombol-stik" title={`Tombol ${label.nama[k]}`}>
+                    <LencanaStik label={label.opsi[k]} />
+                    <span className="sr-only">, tombol {label.nama[k]}</span>
+                  </span>
+                )}
               </button>
             ),
           )}
@@ -163,6 +188,29 @@ export function KartuSoal(p: {
           <b>Pembahasan</b>
           <Teks isi={umpan.pembahasan} />
         </div>
+      )}
+      {label && (
+        <p className="petunjuk-stik" role="status">
+          <b>
+            <IkonStik /> {label.stik}
+          </b>
+          <span>
+            {umpan ? (
+              <>
+                <DeretStik label={label.opsi.slice(0, 1)} nama={label.nama.slice(0, 1)} /> atau {label.menu} lanjut
+              </>
+            ) : (
+              <>
+                {soal.tipe !== 'isian' && (
+                  <>
+                    <DeretStik label={label.opsi} nama={label.nama} /> pilih opsi ·{' '}
+                  </>
+                )}
+                {label.menu} kirim
+              </>
+            )}
+          </span>
+        </p>
       )}
       <div className="soal-bawah aksi-latihan">{p.aksi}</div>
     </form>

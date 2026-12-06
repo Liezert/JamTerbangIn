@@ -4,9 +4,12 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import { kumpulkan, progresTes, simpanJawaban, type Progres, type StatusSimpan } from '@/lib/aksi-peserta'
 import { huruf, type Jawaban, type SoalPublik } from '@/lib/soal'
+import { labelStik, TOMBOL, TOMBOL_OPSI } from '@/lib/stik'
 import { tunggu } from '@/lib/unggah'
 import { GambarSoal } from './GambarSoal'
 import { Ikon } from './Ikon'
+import { DeretStik, IkonStik, LencanaStik } from './LencanaStik'
+import { getar, useStik } from './useStik'
 import { PapanSimbol } from './PapanSimbol'
 import { Sprite } from './Piksel'
 import { Wordmark } from './Shell'
@@ -277,6 +280,34 @@ export function Ujian(p: {
     dialog.current?.showModal()
   }
 
+  // Stik PlayStation/Xbox: tombol muka dan L1/LB memilih opsi, D-pad kiri/kanan pindah soal, R1/RB ragu-ragu,
+  // Options/Menu membuka dialog Kumpulkan. Di dialog, Options/Menu sekali lagi mengumpulkan dan lingkaran/B kembali;
+  // tombol silang/A tidak dipakai di sana karena juga memilih opsi A, jadi rawan tertekan tanpa sengaja.
+  const stik = useStik((t, gp) => {
+    if (sisa <= 0 || mengumpulkan) return
+    if (dialog.current?.open) {
+      if (t === TOMBOL.mulai) kumpulkanSekarang()
+      else if (t === TOMBOL.kanan) dialog.current.close()
+      return
+    }
+    if (lembar.current?.open) {
+      if (t === TOMBOL.kanan) lembar.current.close()
+      return
+    }
+    if (t === TOMBOL.dpadKanan) pindah(1)
+    else if (t === TOMBOL.dpadKiri) pindah(-1)
+    else if (t === TOMBOL.r1) ubah(soal.id, { ragu: !isiIni.ragu })
+    else if (t === TOMBOL.mulai) bukaKumpul()
+    else {
+      const o = soal.tipe === 'isian' ? undefined : soal.opsi[TOMBOL_OPSI.indexOf(t)]
+      if (o) {
+        pilih(o.id)
+        getar(gp)
+      }
+    }
+  })
+  const label = stik ? labelStik(stik) : null
+
   const panel = (keLembar: boolean) => (
     <>
       {!keLembar && <h2>Nomor soal</h2>}
@@ -316,6 +347,17 @@ export function Ujian(p: {
         Kumpulkan jawaban
       </button>
       <p className="kecil redup">Kunci dan pembahasan baru terlihat setelah dikumpulkan.</p>
+      {label && (
+        <div className="petunjuk-stik" role="status">
+          <b>
+            <IkonStik /> {label.stik} terhubung
+          </b>
+          <span>
+            <DeretStik label={label.opsi} nama={label.nama} /> pilih opsi · D-pad ◀ ▶ pindah soal · {label.ragu} ragu-ragu · {label.menu}{' '}
+            kumpulkan
+          </span>
+        </div>
+      )}
     </>
   )
 
@@ -461,6 +503,12 @@ export function Ujian(p: {
                       <Teks isi={o.teks} as="span" />
                       {o.gambar && <GambarSoal gambar={[o.gambar]} kecil label={`Gambar opsi ${huruf(k)}`} />}
                     </span>
+                    {label && k < label.opsi.length && (
+                      <span className="tombol-stik" title={`Tombol ${label.nama[k]}`}>
+                        <LencanaStik label={label.opsi[k]} />
+                        <span className="sr-only">, tombol {label.nama[k]}</span>
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -514,6 +562,11 @@ export function Ujian(p: {
         {galatKumpul && (
           <p className="galat-teks" role="alert">
             {galatKumpul}
+          </p>
+        )}
+        {label && (
+          <p className="kecil redup">
+            Stik: tekan {label.menu} sekali lagi untuk mengumpulkan, atau {label.batal} untuk kembali mengerjakan.
           </p>
         )}
         <div className="dialog-aksi">

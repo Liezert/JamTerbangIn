@@ -4,6 +4,14 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 export const PERUBAHAN: Perubahan[] = [
   {
     tanggal: '2026-12-06',
+    judul: 'Kerjakan soal dengan stik',
+    isi: [
+      'Sambungkan stik PlayStation atau Xbox ke laptop atau komputer, tekan tombol apa saja, lalu jawab soal pilihan ganda dengan tombol stik. Tombol untuk tiap pilihan tampil di sebelah jawabannya.',
+      'Saat try out: D-pad kiri dan kanan untuk pindah soal, R1/RB untuk ragu-ragu, dan Options/Menu untuk mengumpulkan. Di Praktis, Endless, dan Duel, Options/Menu memeriksa jawaban dan lanjut ke soal berikutnya.',
+    ],
+  },
+  {
+    tanggal: '2026-12-06',
     judul: 'Perbaikan keamanan akun',
     isi: [
       'Salah sandi berulang dari perangkat lain tidak lagi mengunci kamu di perangkat yang biasa kamu pakai untuk masuk.',

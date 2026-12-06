@@ -1436,6 +1436,40 @@ button.opsi:hover {
   flex: 1;
   min-width: 0;
 }
+/* Ikon piksel tombol stik untuk tiap opsi. Satu warna: warna asli tombol PlayStation/Xbox (hijau, merah, biru, kuning)
+   bentrok dengan arti benar dan salah. Opsi terpilih memakai warna aksen. */
+.tombol-stik {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.opsi[aria-pressed='true'] .tombol-stik {
+  color: var(--accent);
+}
+.petunjuk-stik {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--sudut);
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--muted);
+}
+.deret-stik {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: -2px;
+  margin-right: 3px;
+}
+.petunjuk-stik b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
 .opsi .isi img {
   display: block;
   max-height: 160px;

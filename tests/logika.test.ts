@@ -1,3 +1,5 @@
+import { petaTombol } from '../lib/sprite-stik'
+import { baruDitekan, jenisStik, labelStik, TOMBOL_OPSI } from '../lib/stik'
 import { describe, expect, it } from 'vitest'
 import { cekPeran, halamanAwal, type Sesi } from '../lib/peran'
 import { batasi, letak, zMaks } from '../lib/potong'
@@ -334,5 +336,39 @@ describe('kode di soal', () => {
     expect(jenis('string')).toEqual(['"hai"'])
     expect(t.map((x) => x.teks).join('')).toBe('for i in range(3): # ulang\n  print("hai", i)')
     expect(sorotKode('int x = 1; // c', 'cpp').filter((x) => x.jenis === 'komentar').map((x) => x.teks)).toEqual(['// c'])
+  })
+})
+
+describe('stik', () => {
+  it('mengenali stik PlayStation, Xbox, dan stik lain dari id-nya', () => {
+    expect(jenisStik('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)')).toBe('ps')
+    expect(jenisStik('054c-09cc-Wireless Controller')).toBe('ps')
+    expect(jenisStik('DualSense Wireless Controller')).toBe('ps')
+    expect(jenisStik('Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)')).toBe('xbox')
+    expect(jenisStik('xinput')).toBe('xbox')
+    expect(jenisStik('8BitDo Pro 2 (Vendor: 2dc8 Product: 6006)')).toBe('umum')
+  })
+
+  it('label opsi mengikuti tombol muka lalu L1/LB, dan hanya tombol yang baru ditekan yang dihitung', () => {
+    expect(labelStik('ps').opsi).toEqual(['✕', '○', '□', '△', 'L1'])
+    expect(labelStik('xbox').opsi).toEqual(['A', 'B', 'X', 'Y', 'LB'])
+    expect(TOMBOL_OPSI).toEqual([0, 1, 2, 3, 4])
+    expect(baruDitekan([false, true, false], [true, true, false])).toEqual([0])
+    expect(baruDitekan([true, true], [true, true])).toEqual([])
+  })
+})
+
+describe('ikon piksel stik', () => {
+  it('semua label tombol tergambar, tombol muka bulat 13x13, tombol bahu lebih lebar', () => {
+    for (const j of ['ps', 'xbox', 'umum'] as const)
+      for (const l of labelStik(j).opsi) {
+        const peta = petaTombol(l)
+        expect(peta).toHaveLength(13)
+        expect(new Set(peta.map((b) => b.length)).size).toBe(1)
+        expect(peta.join('')).toMatch(/^[f.]+$/)
+      }
+    expect(petaTombol('✕')[0]).toBe('....fffff....')
+    expect(petaTombol('LB')[0].length).toBeGreaterThan(13)
+    expect(() => petaTombol('Z')).toThrow()
   })
 })
