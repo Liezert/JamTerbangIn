@@ -12,7 +12,21 @@ export function jenisStik(id: string): JenisStik {
 }
 
 /** Nomor tombol pada pemetaan standar Gamepad API (W3C "standard gamepad"). */
-export const TOMBOL = { bawah: 0, kanan: 1, kiri: 2, atas: 3, l1: 4, r1: 5, l2: 6, r2: 7, mulai: 9, dpadKiri: 14, dpadKanan: 15 } as const
+export const TOMBOL = {
+  bawah: 0,
+  kanan: 1,
+  kiri: 2,
+  atas: 3,
+  l1: 4,
+  r1: 5,
+  l2: 6,
+  r2: 7,
+  mulai: 9,
+  dpadAtas: 12,
+  dpadBawah: 13,
+  dpadKiri: 14,
+  dpadKanan: 15,
+} as const
 
 /**
  * Opsi A sampai E: empat tombol muka lalu R2/RT. Urutannya mengikuti nomor tombol, jadi di stik Xbox opsi A memakai

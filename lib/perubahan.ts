@@ -4,6 +4,16 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 export const PERUBAHAN: Perubahan[] = [
   {
     tanggal: '2026-12-08',
+    judul: 'Minigame Kebun dan Ular',
+    isi: [
+      'Menu baru Minigame, dari usulan peserta. Soalnya diambil acak dari semua bank soal, termasuk bank yang baru terbit.',
+      'Kebun: tanam biji, siram, lalu jawab soalnya. Benar: pohon tumbuh, kadang bermutasi Emas sampai Bintang. Salah: tersambar petir dan tingginya kembali 0. Jual kapan saja untuk membeli biji yang lebih mahal, keberuntungan, dan pengali koin.',
+      'Ular: arahkan ular ke apel tanpa menabrak tembok atau tubuhnya. Tiap apel membuka satu soal, jawab benar untuk +10 poin. Bisa dimainkan dengan papan ketik, usapan di ponsel, atau stik.',
+      'Tiap minigame punya peringkat sendiri, lengkap dengan kabar berapa lagi untuk melewati peserta di atasmu.',
+    ],
+  },
+  {
+    tanggal: '2026-12-08',
     judul: 'Wrapped 2026, e-sertifikat, dan tombol yang lebih rapi',
     isi: [
       'JamTerbangIn Wrapped 2026: buka kartunya di Beranda untuk melihat setahun terbangmu, mulai dari rute favorit, nilai terbaik, jam favorit, rekor beruntun, sampai pangkatmu. Kartu ringkasannya bisa dibagikan ke story atau diunduh.',

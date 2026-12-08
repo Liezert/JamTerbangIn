@@ -94,6 +94,9 @@ const JALUR = {
     </>
   ),
   jeda: <path d="M7 4.5v11M13 4.5v11" />,
+  main: (
+    <path d="M6.5 6h7a3.9 3.9 0 0 1 3.8 4.8l-.9 3.6a1.7 1.7 0 0 1-2.9.7L12 13.5H8l-1.5 1.6a1.7 1.7 0 0 1-2.9-.7l-.9-3.6A3.9 3.9 0 0 1 6.5 6ZM6.5 8.8v3M5 10.3h3M13.4 9.6v.1M14.9 11.2v.1" />
+  ),
 } satisfies Record<string, ReactNode>
 
 export type NamaIkon = keyof typeof JALUR

@@ -187,7 +187,17 @@ for (const lebar of [1280, 390]) {
 
     test('halaman peserta', async ({ page }) => {
       await masuk(page, peserta.u, peserta.p)
-      const daftar = ['/beranda', '/riwayat', '/peringkat', `/profil/${peserta.u}`, '/duel', '/wrapped']
+      const daftar = [
+        '/beranda',
+        '/riwayat',
+        '/peringkat',
+        `/profil/${peserta.u}`,
+        '/duel',
+        '/wrapped',
+        '/minigame',
+        '/minigame/kebun',
+        '/minigame/ular',
+      ]
       if (bankId) daftar.push(`/ujian/${bankId}`)
       if (pesertaLain) daftar.push(`/profil/${pesertaLain.username}`)
       const temuan = []

@@ -15,6 +15,7 @@ const NAV: Record<Peran, Nav[]> = {
   peserta: [
     { href: '/beranda', label: 'Beranda', ikon: 'beranda', aktif: (p) => p === '/beranda' },
     { href: '/duel', label: 'Duel', ikon: 'duel', aktif: (p) => p.startsWith('/duel') },
+    { href: '/minigame', label: 'Minigame', ikon: 'main', aktif: (p) => p.startsWith('/minigame') },
     { href: '/riwayat', label: 'Riwayat', ikon: 'riwayat', aktif: (p) => p.startsWith('/riwayat') || p.startsWith('/hasil') },
     { href: '/peringkat', label: 'Peringkat', ikon: 'piala', aktif: (p) => p.startsWith('/peringkat') || p.startsWith('/profil') },
   ],

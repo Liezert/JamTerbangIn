@@ -165,6 +165,40 @@ export const SPRITE = {
     ['.#.#..........', '#o#o#.........', '#ooooo#######.', '#y#y#ooooooOo#', '#ooooooooooOo#', '.#oooooooooo#o', '..##########o.'],
   ],
   mahkota: [['k..k..k', 'kk.k.kk', 'kkkkkkk', 'krkbkrk', 'KKKKKKK']],
+  // Minigame Kebun dan Ular.
+  pot: [
+    ['############', '#OOOOOOOOOO#', '############', '.#cccccccc#.', '.#cOccccOc#.', '.#cccccccc#.', '..#cccccc#..', '..#cOcccc#..', '...######...'],
+  ],
+  siram: [
+    [
+      '...#####.......',
+      '..#.....#....##',
+      '.#########..#b#',
+      '.#bbbbbbb#.#b#.',
+      '.#bwbbbbbb#b#..',
+      '.#bwbbbbbbbb#..',
+      '.#bbbbbbbB#....',
+      '.#BBBBBBBB#....',
+      '..########.....',
+    ],
+  ],
+  petir: [['...####', '..#kkk#', '..#kk#.', '.#kk#..', '.#kkkk#', '#kkkkk#', '###kk#.', '..#k#..', '..#k#..', '.#k#...', '.##....']],
+  apel: [['....##...', '....#h#..', '.###H###.', '#rrrrwrr#', '#rrrrrwr#', '#rrrrrrr#', '#Rrrrrrr#', '.#RRrrR#.', '..#####..']],
+  // Mahkota daun pohon Kebun; warnanya diatur per biji lewat CSS (--s1 sampai --s3).
+  daun: [
+    [
+      '.....######.....',
+      '...##tttttt##...',
+      '..#ttttssttttt#.',
+      '.#ttssttttsstts#',
+      '#tttttttsstttss#',
+      '#sttsstttttssts#',
+      '#ssttttssttttsS#',
+      '.#SsssSSssssSS#.',
+      '..##SSS##SSS##..',
+      '....##....##....',
+    ],
+  ],
 } satisfies Record<string, string[][]>
 
 export type NamaSprite = keyof typeof SPRITE

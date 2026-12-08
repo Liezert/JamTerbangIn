@@ -14,6 +14,7 @@ import {
   soalSatu,
   umpanDari,
 } from './endless-server'
+import { terbukaDiMinigame } from './minigame-server'
 import { POLA_UUID, type Bank } from './percobaan'
 import { aksiUntuk } from './sesi'
 import { jawabanSah, nilaiJawaban } from './soal'
@@ -33,6 +34,7 @@ export async function periksaPraktis(questionId: string, jawaban: unknown): Prom
   if (await normalBerjalan(s.id, q.bank_id)) return { galat: DIKUNCI }
   const main = await permainanAktif(s.id, q.bank_id)
   if (main?.soal_mulai_at && main.urutan[main.posisi] === q.id) return { galat: 'Soal ini sedang terbuka di mode Endless. Jawab di sana dulu.' }
+  if (await terbukaDiMinigame(s.id, q.id)) return { galat: 'Soal ini sedang terbuka di minigame. Jawab di sana dulu.' }
   return { umpan: umpanDari(q, nilaiJawaban(q, jawaban)) }
 }
 
