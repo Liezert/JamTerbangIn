@@ -280,7 +280,7 @@ export function Ujian(p: {
     dialog.current?.showModal()
   }
 
-  // Stik PlayStation/Xbox: tombol muka dan L1/LB memilih opsi, D-pad kiri/kanan pindah soal, R1/RB ragu-ragu,
+  // Stik PlayStation/Xbox: tombol muka dan R2/RT memilih opsi, L1/R1 (LB/RB) atau D-pad kiri/kanan pindah soal, L2/LT ragu-ragu,
   // Options/Menu membuka dialog Kumpulkan. Di dialog, Options/Menu sekali lagi mengumpulkan dan lingkaran/B kembali;
   // tombol silang/A tidak dipakai di sana karena juga memilih opsi A, jadi rawan tertekan tanpa sengaja.
   const stik = useStik((t, gp) => {
@@ -294,9 +294,9 @@ export function Ujian(p: {
       if (t === TOMBOL.kanan) lembar.current.close()
       return
     }
-    if (t === TOMBOL.dpadKanan) pindah(1)
-    else if (t === TOMBOL.dpadKiri) pindah(-1)
-    else if (t === TOMBOL.r1) ubah(soal.id, { ragu: !isiIni.ragu })
+    if (t === TOMBOL.r1 || t === TOMBOL.dpadKanan) pindah(1)
+    else if (t === TOMBOL.l1 || t === TOMBOL.dpadKiri) pindah(-1)
+    else if (t === TOMBOL.l2) ubah(soal.id, { ragu: !isiIni.ragu })
     else if (t === TOMBOL.mulai) bukaKumpul()
     else {
       const o = soal.tipe === 'isian' ? undefined : soal.opsi[TOMBOL_OPSI.indexOf(t)]
@@ -353,8 +353,9 @@ export function Ujian(p: {
             <IkonStik /> {label.stik} terhubung
           </b>
           <span>
-            <DeretStik label={label.opsi} nama={label.nama} /> pilih opsi · D-pad ◀ ▶ pindah soal · {label.ragu} ragu-ragu · {label.menu}{' '}
-            kumpulkan
+            <DeretStik label={label.opsi} nama={label.nama} /> pilih opsi ·{' '}
+            <DeretStik label={[label.mundur, label.maju]} nama={['Soal sebelumnya', 'Soal berikutnya']} /> pindah soal ·{' '}
+            <DeretStik label={[label.ragu]} nama={['Ragu-ragu']} /> ragu-ragu · {label.menu} kumpulkan
           </span>
         </div>
       )}

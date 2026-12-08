@@ -66,7 +66,7 @@ export function KartuSoal(p: {
     return () => window.removeEventListener('keydown', tekan)
   }, [soal, umpan])
 
-  // Stik PlayStation/Xbox: tombol muka dan L1/LB memilih opsi; Options/Menu menekan tombol utama kartu (Periksa, Jawab,
+  // Stik PlayStation/Xbox: tombol muka dan R2/RT memilih opsi; Options/Menu menekan tombol utama kartu (Periksa, Jawab,
   // Soal berikutnya). Setelah jawaban diperiksa, silang/A juga melanjutkan, karena opsi sudah tidak bisa dipilih.
   const form = useRef<HTMLFormElement>(null)
   const stik = useStik((t, gp) => {

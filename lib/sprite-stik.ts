@@ -11,10 +11,13 @@ const SIMBOL: Record<string, string[]> = {
   X: ['f...f', 'f...f', '.f.f.', '..f..', '.f.f.', 'f...f', 'f...f'],
   Y: ['f...f', 'f...f', '.f.f.', '..f..', '..f..', '..f..', '..f..'],
   L: ['f....', 'f....', 'f....', 'f....', 'f....', 'f....', 'fffff'],
+  R: ['ffff.', 'f...f', 'f...f', 'ffff.', 'f.f..', 'f..f.', 'f...f'],
+  T: ['fffff', '..f..', '..f..', '..f..', '..f..', '..f..', '..f..'],
   '1': ['.f.', 'ff.', '.f.', '.f.', '.f.', '.f.', 'fff'],
+  '2': ['ff.', '..f', '..f', '.f.', 'f..', 'f..', 'fff'],
 }
 
-/** Bingkai tombol bulat bertangga (tombol muka) atau pil (tombol bahu L1/LB), 13 piksel tinggi, dalamnya kosong. */
+/** Bingkai tombol bulat bertangga (tombol muka) atau pil (tombol bahu L1/LB, pemicu R2/RT), 13 piksel tinggi, dalamnya kosong. */
 function bingkai(lebar: number): string[] {
   const t = 13
   const lengkung = [4, 2, 1, 1] // jarak tepi pada empat baris teratas dan terbawah, membentuk lengkung bertangga

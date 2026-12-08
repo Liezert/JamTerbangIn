@@ -12,25 +12,47 @@ export function jenisStik(id: string): JenisStik {
 }
 
 /** Nomor tombol pada pemetaan standar Gamepad API (W3C "standard gamepad"). */
-export const TOMBOL = { bawah: 0, kanan: 1, kiri: 2, atas: 3, l1: 4, r1: 5, mulai: 9, dpadKiri: 14, dpadKanan: 15 } as const
+export const TOMBOL = { bawah: 0, kanan: 1, kiri: 2, atas: 3, l1: 4, r1: 5, l2: 6, r2: 7, mulai: 9, dpadKiri: 14, dpadKanan: 15 } as const
 
 /**
- * Opsi A sampai E: empat tombol muka lalu L1/LB. Urutannya mengikuti nomor tombol, jadi di stik Xbox opsi A memakai
- * tombol A dan opsi B memakai tombol B.
+ * Opsi A sampai E: empat tombol muka lalu R2/RT. Urutannya mengikuti nomor tombol, jadi di stik Xbox opsi A memakai
+ * tombol A dan opsi B memakai tombol B. L1/R1 dipakai untuk pindah soal.
  */
-export const TOMBOL_OPSI: readonly number[] = [TOMBOL.bawah, TOMBOL.kanan, TOMBOL.kiri, TOMBOL.atas, TOMBOL.l1]
+export const TOMBOL_OPSI: readonly number[] = [TOMBOL.bawah, TOMBOL.kanan, TOMBOL.kiri, TOMBOL.atas, TOMBOL.r2]
 
-const LABEL: Record<JenisStik, { opsi: string[]; nama: string[]; ragu: string; menu: string; batal: string; stik: string }> = {
+type Label = { opsi: string[]; nama: string[]; mundur: string; maju: string; ragu: string; menu: string; batal: string; stik: string }
+
+const LABEL: Record<JenisStik, Label> = {
   ps: {
-    opsi: ['✕', '○', '□', '△', 'L1'],
-    nama: ['Silang', 'Lingkaran', 'Kotak', 'Segitiga', 'L1'],
-    ragu: 'R1',
+    opsi: ['✕', '○', '□', '△', 'R2'],
+    nama: ['Silang', 'Lingkaran', 'Kotak', 'Segitiga', 'R2'],
+    mundur: 'L1',
+    maju: 'R1',
+    ragu: 'L2',
     menu: 'Options',
     batal: '○',
     stik: 'Stik PlayStation',
   },
-  xbox: { opsi: ['A', 'B', 'X', 'Y', 'LB'], nama: ['A', 'B', 'X', 'Y', 'LB'], ragu: 'RB', menu: 'Menu', batal: 'B', stik: 'Stik Xbox' },
-  umum: { opsi: ['A', 'B', 'X', 'Y', 'LB'], nama: ['A', 'B', 'X', 'Y', 'LB'], ragu: 'RB', menu: 'Start', batal: 'B', stik: 'Stik' },
+  xbox: {
+    opsi: ['A', 'B', 'X', 'Y', 'RT'],
+    nama: ['A', 'B', 'X', 'Y', 'RT'],
+    mundur: 'LB',
+    maju: 'RB',
+    ragu: 'LT',
+    menu: 'Menu',
+    batal: 'B',
+    stik: 'Stik Xbox',
+  },
+  umum: {
+    opsi: ['A', 'B', 'X', 'Y', 'RT'],
+    nama: ['A', 'B', 'X', 'Y', 'RT'],
+    mundur: 'LB',
+    maju: 'RB',
+    ragu: 'LT',
+    menu: 'Start',
+    batal: 'B',
+    stik: 'Stik',
+  },
 }
 
 export const labelStik = (jenis: JenisStik) => LABEL[jenis]

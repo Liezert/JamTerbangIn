@@ -348,8 +348,8 @@ export function Wrapped({ data }: { data: DataWrapped }) {
   }, [n, router])
 
   useStik((t) => {
-    if (t === TOMBOL.dpadKanan || t === TOMBOL.bawah) maju()
-    else if (t === TOMBOL.dpadKiri || t === TOMBOL.kanan) mundur()
+    if (t === TOMBOL.dpadKanan || t === TOMBOL.r1 || t === TOMBOL.bawah) maju()
+    else if (t === TOMBOL.dpadKiri || t === TOMBOL.l1 || t === TOMBOL.kanan) mundur()
     else if (t === TOMBOL.mulai) setJeda((j) => !j)
   })
 

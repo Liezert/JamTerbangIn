@@ -9,6 +9,7 @@ export const PERUBAHAN: Perubahan[] = [
       'JamTerbangIn Wrapped 2026: buka kartunya di Beranda untuk melihat setahun terbangmu, mulai dari rute favorit, nilai terbaik, jam favorit, rekor beruntun, sampai pangkatmu. Kartu ringkasannya bisa dibagikan ke story atau diunduh.',
       'E-sertifikat: bagikan pangkatmu dari profil, atau nilai terbaikmu di sebuah ujian dari profil dan halaman hasil. Tautannya bisa dibuka siapa saja, lengkap dengan tanda keasliannya.',
       'Menu Ekspor di editor bank soal tidak lagi tertutup form soal. Tabel admin kini nyaman dibuka di ponsel, dan tombol urutan opsi lebih mudah ditekan.',
+      'Stik: L1/R1 (LB/RB di Xbox) kini untuk pindah ke soal sebelumnya dan berikutnya. Opsi E pindah ke R2/RT, dan ragu-ragu ke L2/LT.',
     ],
   },
   {
