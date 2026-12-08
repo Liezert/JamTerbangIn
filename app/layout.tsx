@@ -2,6 +2,7 @@ import 'katex/dist/katex.min.css'
 import type { Metadata, Viewport } from 'next'
 import { IBM_Plex_Mono, Jersey_10, Noto_Sans_Javanese, Pixelify_Sans, Plus_Jakarta_Sans } from 'next/font/google'
 import { cookies } from 'next/headers'
+import { PemutarSuara } from '@/components/Suara'
 import './globals.css'
 
 const teks = Plus_Jakarta_Sans({ variable: '--font-teks', subsets: ['latin'] })
@@ -34,7 +35,10 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
       className={`${teks.variable} ${piksel.variable} ${angka.variable} ${mono.variable} ${jawa.variable}`}
       data-tema={tema === 'terang' || tema === 'gelap' ? tema : undefined}
     >
-      <body>{children}</body>
+      <body>
+        {children}
+        <PemutarSuara />
+      </body>
     </html>
   )
 }

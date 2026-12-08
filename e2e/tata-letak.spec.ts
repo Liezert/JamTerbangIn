@@ -53,7 +53,7 @@ function periksaLayar(page: Page) {
           ;[l, t, ka, ba] = [Math.max(l, q.left), Math.max(t, q.top), Math.min(ka, q.right), Math.min(ba, q.bottom)]
         }
       }
-      for (const f of document.querySelectorAll('.tabbar, .mobile-atas, .tes-atas')) {
+      for (const f of document.querySelectorAll('.mobile-atas, .tes-atas')) {
         const pos = getComputedStyle(f).position
         if (pos !== 'fixed' && pos !== 'sticky') continue
         const q = f.getBoundingClientRect()
@@ -78,13 +78,15 @@ function periksaLayar(page: Page) {
       if (r.height < 28 && !el.closest('.teks-soal')) masalah.push(`terlalu kecil (${Math.round(r.height)} px): ${nama(el)}`)
       const y = (v.t + v.ba) / 2
       const atas = document.elementFromPoint(Math.min(Math.max((v.l + v.ka) / 2, 0), innerWidth - 1), y)
-      if (atas && !el.contains(atas) && !atas.contains(el))
+      // Tombol menu melayang (ponsel) memang menutupi isi yang lewat di bawahnya.
+      if (atas && !el.contains(atas) && !atas.contains(el) && !atas.closest('.menu-apung'))
         masalah.push(`tertutup: ${nama(el)} oleh ${(atas.closest('[class]')?.className || atas.tagName) + ''}`)
     }
     for (let i = 0; i < tombol.length; i++)
       for (let j = i + 1; j < tombol.length; j++) {
         const [a, b] = [tombol[i], tombol[j]]
         if (a.el.contains(b.el) || b.el.contains(a.el)) continue
+        if (!a.el.closest('.menu-apung') !== !b.el.closest('.menu-apung')) continue
         const w = Math.min(a.v.ka, b.v.ka) - Math.max(a.v.l, b.v.l)
         const h = Math.min(a.v.ba, b.v.ba) - Math.max(a.v.t, b.v.t)
         if (w > 2 && h > 2) masalah.push(`bertumpuk: ${nama(a.el)} + ${nama(b.el)}`)

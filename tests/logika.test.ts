@@ -1,4 +1,5 @@
 import { petaTombol } from '../lib/sprite-stik'
+import { kartuBerikut } from '../lib/arah'
 import { baruDitekan, jenisStik, labelStik, TOMBOL, TOMBOL_OPSI } from '../lib/stik'
 import { describe, expect, it } from 'vitest'
 import { cekPeran, halamanAwal, type Sesi } from '../lib/peran'
@@ -374,5 +375,34 @@ describe('ikon piksel stik', () => {
     expect(petaTombol('✕')[0]).toBe('....fffff....')
     expect(petaTombol('LB')[0].length).toBeGreaterThan(13)
     expect(() => petaTombol('Z')).toThrow()
+  })
+})
+
+describe('navigasi kartu W A S D', () => {
+  // Dua kartu lebar bertumpuk, lalu kisi 3 kolom dua baris.
+  const k = (x: number, y: number, w: number, h: number) => ({ x, y, w, h })
+  const daftar = [
+    k(0, 0, 900, 200),
+    k(0, 220, 900, 100),
+    k(0, 340, 290, 150),
+    k(305, 340, 290, 150),
+    k(610, 340, 290, 150),
+    k(0, 510, 290, 150),
+    k(305, 510, 290, 150),
+  ]
+  it('turun dari kartu lebar ke kartu pertama baris berikutnya, lalu lurus ke bawah', () => {
+    expect(kartuBerikut(daftar, 0, 'bawah')).toBe(1)
+    expect(kartuBerikut(daftar, 1, 'bawah')).toBe(2)
+    expect(kartuBerikut(daftar, 3, 'bawah')).toBe(6)
+    expect(kartuBerikut(daftar, 4, 'bawah')).toBe(6)
+    expect(kartuBerikut(daftar, 6, 'bawah')).toBe(-1)
+  })
+  it('kiri dan kanan hanya sebaris; naik kembali ke kartu lebar', () => {
+    expect(kartuBerikut(daftar, 2, 'kanan')).toBe(3)
+    expect(kartuBerikut(daftar, 3, 'kiri')).toBe(2)
+    expect(kartuBerikut(daftar, 4, 'kanan')).toBe(-1)
+    expect(kartuBerikut(daftar, 1, 'kanan')).toBe(-1)
+    expect(kartuBerikut(daftar, 4, 'atas')).toBe(1)
+    expect(kartuBerikut(daftar, 0, 'atas')).toBe(-1)
   })
 })

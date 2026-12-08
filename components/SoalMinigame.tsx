@@ -24,6 +24,8 @@ export function SoalMinigame(p: {
   labelLanjut: string
   /** Tampil di bawah soal setelah dijawab, misalnya poin yang didapat. */
   hasil?: ReactNode
+  /** Kembali sendiri setelah dijawab: 3 detik jika benar, 6 detik jika salah (sempat membaca kunci). Bisa ditahan. */
+  otomatis?: boolean
 }) {
   const [jawaban, setJawaban] = useState<Jawaban>(null)
   const [umpan, setUmpan] = useState<Umpan | null>(null)
@@ -34,10 +36,15 @@ export function SoalMinigame(p: {
   const [sisa, setSisa] = useState(p.main.batas - p.main.kini)
   const jRef = useRef(jawaban)
   const kirimP = useRef(p.kirim)
+  const lanjutP = useRef(p.lanjut)
+  const otomatisP = useRef(p.otomatis)
   const sibuk = useRef(false)
+  const [mundur, setMundur] = useState<number | null>(null)
   useEffect(() => {
     jRef.current = jawaban
     kirimP.current = p.kirim
+    lanjutP.current = p.lanjut
+    otomatisP.current = p.otomatis
   })
 
   const kirimRef = useRef((otomatis: boolean) => {
@@ -55,8 +62,10 @@ export function SoalMinigame(p: {
             },
         )
       sibuk.current = false
-      if (r.umpan) setUmpan(r.umpan)
-      else setGalat(r.galat ?? PUTUS)
+      if (r.umpan) {
+        setUmpan(r.umpan)
+        if (otomatisP.current) setMundur(r.umpan.hasil === 'benar' ? 3 : 6)
+      } else setGalat(r.galat ?? PUTUS)
     })
   })
 
@@ -73,10 +82,20 @@ export function SoalMinigame(p: {
     return () => clearInterval(t)
   }, [umpan, p.main.batas, selisih])
 
-  // Di ponsel kartu soal muncul di bawah papan permainan, jadi digulir ke layar saat terbuka.
+  useEffect(() => {
+    if (mundur === null) return
+    if (mundur <= 0) return lanjutP.current()
+    const t = setTimeout(() => setMundur(mundur - 1), 1000)
+    return () => clearTimeout(t)
+  }, [mundur])
+
+  // Kartu soal yang belum tampil utuh (di bawah papan Ular, atau di ponsel) digulir ke layar saat terbuka.
   const wadah = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    wadah.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    const el = wadah.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    if (r.top < 0 || (r.bottom > innerHeight && r.top > 80)) el.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [])
 
   const kritis = !umpan && sisa <= 10_000
@@ -104,6 +123,14 @@ export function SoalMinigame(p: {
           umpan ? (
             <>
               {p.hasil}
+              {mundur !== null && (
+                <>
+                  <span className="kecil redup">Lanjut otomatis dalam {mundur}</span>
+                  <button type="button" className="btn btn-sekunder" onClick={() => setMundur(null)}>
+                    Tahan
+                  </button>
+                </>
+              )}
               <button type="button" className="btn btn-primer" onClick={p.lanjut} autoFocus>
                 {p.labelLanjut}
               </button>

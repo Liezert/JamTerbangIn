@@ -2,6 +2,7 @@
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { akhiriUlar, jawabUlar, makanApel, mulaiUlar } from '@/lib/aksi-minigame'
+import { bunyi } from '@/lib/audio'
 import { POIN_ULAR, sasaranBerikut, terlewati, type BarisPapan } from '@/lib/minigame'
 import type { SoalMain } from '@/lib/minigame-server'
 import type { Jawaban } from '@/lib/soal'
@@ -13,7 +14,7 @@ import { useStik } from './useStik'
 const N = 16
 const SEL = 18
 type Titik = { x: number; y: number }
-type Fase = 'siap' | 'main' | 'soal' | 'jeda' | 'kalah'
+type Fase = 'siap' | 'hitung' | 'main' | 'soal' | 'jeda' | 'kalah'
 const ARAH: Record<string, Titik> = { atas: { x: 0, y: -1 }, bawah: { x: 0, y: 1 }, kiri: { x: -1, y: 0 }, kanan: { x: 1, y: 0 } }
 const TOMBOL_ARAH: Record<string, keyof typeof ARAH> = {
   ArrowUp: 'atas',
@@ -91,11 +92,33 @@ export function Ular(p: { userId: string; papan: BarisPapan[]; terbaik: number |
   const antrean = useRef<Titik[]>([])
   const faseRef = useRef<Fase>('siap')
   const skorRef = useRef(0)
+  const panggung = useRef<HTMLElement>(null)
+  const [hitung, setHitung] = useState(3)
 
   const ganti = (f: Fase) => {
     faseRef.current = f
     setFase(f)
   }
+  /** Hitung mundur 3-2-1 sebelum ular bergerak (mulai, lanjut dari jeda, kembali dari soal). */
+  const mulaiHitung = useCallback(() => {
+    setHitung(3)
+    ganti('hitung')
+    bunyi('hitung')
+  }, [])
+  useEffect(() => {
+    if (fase !== 'hitung') return
+    const t = setTimeout(() => {
+      if (hitung > 1) {
+        setHitung(hitung - 1)
+        bunyi('hitung')
+      } else {
+        bunyi('mulai')
+        setHasil(null)
+        ganti('main')
+      }
+    }, 650)
+    return () => clearTimeout(t)
+  }, [fase, hitung])
   const lukis = useCallback(() => {
     const c = kanvas.current?.getContext('2d')
     if (c) gambar(c, ular.current, apel.current, arah.current)
@@ -126,11 +149,13 @@ export function Ular(p: { userId: string; papan: BarisPapan[]; terbaik: number |
     skorRef.current = 0
     setSkor(0)
     setJumlahApel(0)
+    setHasil(null)
     lukis()
-    ganti('main')
+    mulaiHitung()
   }
 
   const kalah = useCallback(async () => {
+    bunyi('tabrak')
     ganti('kalah')
     if (id.current) await akhiriUlar(id.current).catch(() => null)
     router.refresh()
@@ -163,6 +188,7 @@ export function Ular(p: { userId: string; papan: BarisPapan[]; terbaik: number |
       }
       ular.current = [kepala, ...badan]
       if (makanIni) {
+        bunyi('makan')
         apel.current = apelBaru(ular.current)
         setJumlahApel((n) => n + 1)
         clearInterval(t)
@@ -175,9 +201,14 @@ export function Ular(p: { userId: string; papan: BarisPapan[]; terbaik: number |
     return () => clearInterval(t)
   }, [fase, jumlahApel, kalah, makan, lukis])
 
+  const jedaAtauLanjut = useCallback(() => {
+    if (faseRef.current === 'main') ganti('jeda')
+    else mulaiHitung()
+  }, [mulaiHitung])
+
   // Tab disembunyikan: permainan dijeda supaya ular tidak menabrak tanpa terlihat.
   useEffect(() => {
-    const cek = () => document.hidden && faseRef.current === 'main' && ganti('jeda')
+    const cek = () => document.hidden && (faseRef.current === 'main' || faseRef.current === 'hitung') && ganti('jeda')
     document.addEventListener('visibilitychange', cek)
     return () => document.removeEventListener('visibilitychange', cek)
   }, [])
@@ -191,19 +222,19 @@ export function Ular(p: { userId: string; papan: BarisPapan[]; terbaik: number |
         belok(nama)
       } else if ((e.key === ' ' || e.key === 'Escape' || e.key === 'p') && (faseRef.current === 'main' || faseRef.current === 'jeda')) {
         e.preventDefault()
-        ganti(faseRef.current === 'main' ? 'jeda' : 'main')
+        jedaAtauLanjut()
       }
     }
     window.addEventListener('keydown', tekan)
     return () => window.removeEventListener('keydown', tekan)
-  }, [belok])
+  }, [belok, jedaAtauLanjut])
 
   useStik((t) => {
     if (t === TOMBOL.dpadAtas) belok('atas')
     else if (t === TOMBOL.dpadBawah) belok('bawah')
     else if (t === TOMBOL.dpadKiri) belok('kiri')
     else if (t === TOMBOL.dpadKanan) belok('kanan')
-    else if (t === TOMBOL.mulai && (faseRef.current === 'main' || faseRef.current === 'jeda')) ganti(faseRef.current === 'main' ? 'jeda' : 'main')
+    else if (t === TOMBOL.mulai && (faseRef.current === 'main' || faseRef.current === 'jeda')) jedaAtauLanjut()
   })
 
   // Usap di papan untuk berbelok di ponsel.
@@ -224,9 +255,15 @@ export function Ular(p: { userId: string; papan: BarisPapan[]; terbaik: number |
     return { umpan: r.umpan }
   }
 
+  /** Kembali dari soal: gulir ke papan (di ponsel soal ada di bawahnya), lalu hitung mundur sebelum ular bergerak lagi. */
   function lanjut() {
     setSoal(null)
-    ganti('jeda')
+    const el = panggung.current
+    if (el) {
+      const r = el.getBoundingClientRect()
+      if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    }
+    mulaiHitung()
   }
 
   const sasaran = sasaranBerikut(p.papan, p.userId, skor)
@@ -234,7 +271,7 @@ export function Ular(p: { userId: string; papan: BarisPapan[]; terbaik: number |
 
   return (
     <div className="ular">
-      <section className="kartu ular-panggung" aria-label="Papan Ular">
+      <section className="kartu ular-panggung" aria-label="Papan Ular" ref={panggung}>
         <div className="ular-atas">
           <div>
             <b className="mono skor-ular">{skor}</b> poin
@@ -266,18 +303,18 @@ export function Ular(p: { userId: string; papan: BarisPapan[]; terbaik: number |
                   </button>
                 </>
               )}
+              {fase === 'hitung' && (
+                <>
+                  {hasil && <p>{hasil}</p>}
+                  <p className="hitung-mundur" key={hitung} aria-live="assertive">
+                    {hitung}
+                  </p>
+                </>
+              )}
               {fase === 'jeda' && (
                 <>
-                  <p>{hasil ? `${hasil}. Siap lanjut?` : 'Permainan dijeda.'}</p>
-                  <button
-                    type="button"
-                    className="btn btn-primer"
-                    onClick={() => {
-                      setHasil(null)
-                      ganti('main')
-                    }}
-                    autoFocus
-                  >
+                  <p>Permainan dijeda.</p>
+                  <button type="button" className="btn btn-primer" onClick={mulaiHitung} autoFocus>
                     Lanjut
                   </button>
                 </>
@@ -331,6 +368,7 @@ export function Ular(p: { userId: string; papan: BarisPapan[]; terbaik: number |
           kirim={jawab}
           lanjut={lanjut}
           labelLanjut="Lanjut main"
+          otomatis
           hasil={hasil && <p className={`hasil-siram ${hasil.startsWith('+') ? 'tumbuh' : 'petir'}`}>{hasil}</p>}
         />
       )}

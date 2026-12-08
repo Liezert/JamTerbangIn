@@ -46,7 +46,7 @@ export default async function HalamanKebun({ searchParams }: PageProps<'/minigam
         </Link>
         {BIJI.map((b, i) => (
           <Link key={b.nama} href={`/minigame/kebun?papan=${i}#peringkat`} aria-current={nomor === i ? 'page' : undefined}>
-            Pohon {b.nama}
+            {b.nama}
           </Link>
         ))}
       </nav>

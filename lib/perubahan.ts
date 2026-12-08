@@ -4,6 +4,18 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 export const PERUBAHAN: Perubahan[] = [
   {
     tanggal: '2026-12-08',
+    judul: 'Kebun bermutasi, suara, dan navigasi melayang',
+    isi: [
+      'Pohon Kebun digambar ulang supaya lebih alami: tiap biji punya bentuk sendiri, dari sulur Kacang sampai tajuk awan Pohon Langit, dan makin besar saat tumbuh.',
+      'Mutasi kini punya kelangkaan: Embun, Emas, Beku, Kristal, Bulan, Pelangi, dan Bintang yang paling langka. Mutasi tumbuh sebagai buah di pohon, dan katalognya menunjukkan peluang tiap mutasi.',
+      'Efek suara dan musik latar di tiap halaman. Matikan musik atau efek suara dari sidebar, atau dari menu akun di ponsel.',
+      'Sidebar desktop kini melayang. Di ponsel, tekan tombol di tengah bawah untuk memunculkan menu.',
+      'Di desktop, tekan W A S D untuk memilih kartu Beranda dan Enter untuk membukanya.',
+      'Ular: setelah menjawab soal, permainan kembali sendiri dengan hitung mundur, lengkap dengan gulir otomatis di ponsel.',
+    ],
+  },
+  {
+    tanggal: '2026-12-08',
     judul: 'Minigame Kebun dan Ular',
     isi: [
       'Menu baru Minigame, dari usulan peserta. Soalnya diambil acak dari semua bank soal, termasuk bank yang baru terbit.',

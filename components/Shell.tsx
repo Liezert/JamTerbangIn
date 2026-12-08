@@ -1,12 +1,13 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { keluar } from '@/lib/aksi-akun'
 import type { Peran } from '@/lib/peran'
 import { Avatar } from './Avatar'
 import { Ikon, type NamaIkon } from './Ikon'
 import { Kucing } from './Langit'
+import { TombolSuara } from './Suara'
 import { TombolTema } from './TombolTema'
 
 type Nav = { href: string; label: string; ikon: NamaIkon; aktif: (p: string) => boolean }
@@ -91,6 +92,9 @@ export function Shell({
           <Ikon n="info" /> Yang baru
         </Link>
         <TombolTema penuh className="nav-item tema-sidebar" />
+        <div className="suara-sidebar">
+          <TombolSuara />
+        </div>
         <div className="akun">
           <Kucing />
           {avatar}
@@ -120,6 +124,7 @@ export function Shell({
               <Ikon n="info" /> Yang baru
             </Link>
             <TombolTema penuh />
+            <TombolSuara penuh />
             <TombolKeluar penuh />
           </div>
         </details>
@@ -127,18 +132,67 @@ export function Shell({
 
       <main className="konten">{children}</main>
 
-      <nav className="tabbar" aria-label="Navigasi utama">
-        {nav.map((n) => (
-          <Link key={n.href} href={n.href} className="tab" aria-current={n.aktif(path) ? 'page' : undefined}>
-            <Ikon n={n.ikon} /> {n.label}
-            {!!lencana[n.href] && (
-              <span className="lencana" aria-label={`${lencana[n.href]} baru`}>
-                {lencana[n.href]}
-              </span>
-            )}
-          </Link>
-        ))}
-      </nav>
+      <MenuApung nav={nav} path={path} lencana={lencana} />
     </div>
+  )
+}
+
+/**
+ * Navigasi ponsel: satu tombol melayang di bawah. Ditekan, tombol-tombol menu muncul melingkar di atasnya.
+ * Tertutup lagi saat pindah halaman, menekan latar, atau Escape.
+ */
+function MenuApung({ nav, path, lencana }: { nav: Nav[]; path: string; lencana: Record<string, number> }) {
+  const [buka, setBuka] = useState(false)
+  const tombol = useRef<HTMLButtonElement>(null)
+  const aktif = nav.find((n) => n.aktif(path))
+  const adaLencana = nav.some((n) => lencana[n.href])
+  const [pathLama, setPathLama] = useState(path)
+  if (path !== pathLama) {
+    setPathLama(path)
+    setBuka(false)
+  }
+  useEffect(() => {
+    if (!buka) return
+    const tekan = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setBuka(false)
+      tombol.current?.focus()
+    }
+    window.addEventListener('keydown', tekan)
+    return () => window.removeEventListener('keydown', tekan)
+  }, [buka])
+  return (
+    <nav className="menu-apung" data-buka={buka || undefined} aria-label="Navigasi utama">
+      <div className="menu-apung-tirai" onClick={() => setBuka(false)} aria-hidden="true" />
+      <ul id="menu-apung-daftar" style={{ ['--n' as string]: nav.length }}>
+        {nav.map((n, i) => (
+          <li key={n.href} style={{ ['--i' as string]: i }}>
+            <Link href={n.href} className="menu-apung-item" aria-current={n.aktif(path) ? 'page' : undefined} tabIndex={buka ? undefined : -1}>
+              <span className="menu-apung-ikon">
+                <Ikon n={n.ikon} ukuran={24} />
+              </span>
+              <span className="menu-apung-label">{n.label}</span>
+              {!!lencana[n.href] && (
+                <span className="lencana" aria-label={`${lencana[n.href]} baru`}>
+                  {lencana[n.href]}
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <button
+        ref={tombol}
+        type="button"
+        className="menu-apung-tombol"
+        aria-expanded={buka}
+        aria-controls="menu-apung-daftar"
+        onClick={() => setBuka(!buka)}
+      >
+        <Ikon n={buka ? 'tutup' : (aktif?.ikon ?? 'menu')} ukuran={26} />
+        <span className="sr-only">{buka ? 'Tutup menu' : `Menu${aktif ? `, sekarang di ${aktif.label}` : ''}`}</span>
+        {!buka && adaLencana && <span className="titik-lencana" aria-hidden="true" />}
+      </button>
+    </nav>
   )
 }

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { akhiriEndless, jawabEndless, lanjutEndless, periksaPraktis } from '@/lib/aksi-latihan'
+import { bunyi } from '@/lib/audio'
 import type { KeadaanEndless, Umpan } from '@/lib/endless'
 import { huruf, normalisasi, type Jawaban, type SoalPublik } from '@/lib/soal'
 import { labelStik, TOMBOL, TOMBOL_OPSI } from '@/lib/stik'
@@ -40,6 +41,13 @@ export function KartuSoal(p: {
   const kunci = new Set(umpan?.kunci ?? [])
   const dipilih = (id: string) => (Array.isArray(jawaban) ? jawaban.includes(id) : jawaban === id)
   const isian = (k: number) => (Array.isArray(jawaban) ? (jawaban[k] ?? '') : '')
+
+  // Bunyi benar/salah saat hasil baru tiba (bukan saat kartu dipasang ulang dengan hasil lama).
+  const umpanLama = useRef(umpan)
+  useEffect(() => {
+    if (umpan && !umpanLama.current && umpan.hasil !== 'kosong') bunyi(umpan.hasil === 'benar' ? 'benar' : 'salah')
+    umpanLama.current = umpan
+  }, [umpan])
 
   function pilih(id: string) {
     if (soal.tipe === 'pilihan_ganda') return p.ubah(jawaban === id ? null : id)

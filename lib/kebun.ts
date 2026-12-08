@@ -31,15 +31,52 @@ export const UNTUNG = [
   { peluang: 0.3, harga: 500_000 },
 ] as const
 
-export const MUTASI = {
-  e: { nama: 'Emas', kali: 2, bobot: 60 },
-  k: { nama: 'Kristal', kali: 3, bobot: 25 },
-  p: { nama: 'Pelangi', kali: 5, bobot: 12 },
-  b: { nama: 'Bintang', kali: 10, bobot: 3 },
+/** Tingkat kelangkaan mutasi, dari yang paling sering. */
+export const RARITAS = {
+  umum: { nama: 'Umum', warna: '#b6bfcd' },
+  langka: { nama: 'Langka', warna: '#5aa4ff' },
+  epik: { nama: 'Epik', warna: '#a78bfa' },
+  legendaris: { nama: 'Legendaris', warna: '#ff8c42' },
+  mitos: { nama: 'Mitos', warna: '#ff5fa2' },
 } as const
+export type Raritas = keyof typeof RARITAS
+
+/**
+ * Mutasi batang, dari yang paling sering. bobot: peluang relatif saat batang bermutasi (jumlahnya 100).
+ * Huruf e, k, p, b sudah tersimpan di pohon pemain sejak rilis pertama, jadi jangan diganti.
+ */
+export const MUTASI = {
+  w: { nama: 'Embun', kali: 1.5, bobot: 40, raritas: 'umum', warna: '#bfefff' },
+  e: { nama: 'Emas', kali: 2, bobot: 25, raritas: 'langka', warna: '#ffd23f' },
+  f: { nama: 'Beku', kali: 2.5, bobot: 15, raritas: 'langka', warna: '#6fa8ff' },
+  k: { nama: 'Kristal', kali: 3, bobot: 10, raritas: 'epik', warna: '#5ff0d8' },
+  m: { nama: 'Bulan', kali: 4, bobot: 5, raritas: 'epik', warna: '#c8b8ff' },
+  p: { nama: 'Pelangi', kali: 5, bobot: 4, raritas: 'legendaris', warna: '#ff5fa2' },
+  b: { nama: 'Bintang', kali: 10, bobot: 1, raritas: 'mitos', warna: '#fff3a0' },
+} as const satisfies Record<string, { nama: string; kali: number; bobot: number; raritas: Raritas; warna: string }>
 export type HurufMutasi = keyof typeof MUTASI
 const DAFTAR_MUTASI = Object.entries(MUTASI) as [HurufMutasi, (typeof MUTASI)[HurufMutasi]][]
 const TOTAL_BOBOT = DAFTAR_MUTASI.reduce((n, [, m]) => n + m.bobot, 0)
+const URUT_RARITAS = Object.keys(RARITAS) as Raritas[]
+
+/** Peluang satu batang baru mendapat mutasi ini, pada tingkat keberuntungan tertentu. */
+export const peluangMutasi = (h: HurufMutasi, peluang: number) => (peluang * MUTASI[h].bobot) / TOTAL_BOBOT
+
+/** Jumlah tiap mutasi di batang, dari yang paling langka. */
+export function hitungMutasi(batang: string): [HurufMutasi, number][] {
+  const n = new Map<HurufMutasi, number>()
+  for (const c of batang) if (c in MUTASI) n.set(c as HurufMutasi, (n.get(c as HurufMutasi) ?? 0) + 1)
+  return DAFTAR_MUTASI.filter(([h]) => n.has(h))
+    .reverse()
+    .map(([h]) => [h, n.get(h)!])
+}
+
+/** Mutasi paling langka di batang, untuk warna kabar dan suara. */
+export function mutasiTerlangka(batang: string): HurufMutasi | null {
+  return hitungMutasi(batang)[0]?.[0] ?? null
+}
+
+export const tingkatRaritas = (r: Raritas) => URUT_RARITAS.indexOf(r)
 
 /** Batang baru setelah jawaban benar: n huruf, masing-masing '.' atau huruf mutasi. */
 export function batangBaru(n: number, peluang: number, rng: () => number = Math.random): string {

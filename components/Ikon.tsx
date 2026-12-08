@@ -78,6 +78,8 @@ const JALUR = {
   duel: <path d="M3 3l10 10M11 15l4-4M13 13l3.5 3.5M17 3 7 13M9 15l-4-4M7 13l-3.5 3.5" />,
   suara: <path d="M3.5 7.5v5h3l4.5 3.5v-12L6.5 7.5zM14 7a4 4 0 0 1 0 6M16 4.5a7.5 7.5 0 0 1 0 11" />,
   senyap: <path d="M3.5 7.5v5h3l4.5 3.5v-12L6.5 7.5zM14 8l4 4M18 8l-4 4" />,
+  musik: <path d="M7.5 15V4.5l9-2V13M7.5 15a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM16.5 13a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM7.5 8l9-2" />,
+  menu: <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />,
   gembok: (
     <>
       <rect x="4" y="9" width="12" height="8.5" rx="1" />

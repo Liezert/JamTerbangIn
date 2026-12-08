@@ -4,6 +4,7 @@ import { Avatar } from '@/components/Avatar'
 import { DaftarDuelLangsung } from '@/components/DuelLangsung'
 import { JejakSoal } from '@/components/JejakSoal'
 import { Langit } from '@/components/Langit'
+import { NavigasiKartu } from '@/components/NavigasiKartu'
 import { BilahPangkat, LambangPangkat } from '@/components/Pangkat'
 import { Sprite } from '@/components/Piksel'
 import { db, pasti, semua } from '@/lib/db'
@@ -115,6 +116,7 @@ export default async function Beranda() {
           <BilahPangkat jumlah={tryout} />
         </Link>
       </section>
+      <NavigasiKartu />
 
       {adaWrapped && (
         <Link href="/wrapped" className="kartu kartu-wrapped" aria-label={`Buka JamTerbangIn Wrapped ${tahunWr}`}>

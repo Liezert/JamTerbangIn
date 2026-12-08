@@ -52,8 +52,8 @@ test('kebun: tanam biji gratis, siram, jawab soal, lalu jual', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Pot kosong' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Gratis' }).click()
-  await expect(page.getByRole('heading', { name: 'Pohon Kacang' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '100 koin' })).toBeDisabled()
+  await expect(page.getByRole('heading', { name: 'Kacang', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '100', exact: true })).toBeDisabled()
 
   await page.getByRole('button', { name: 'Siram' }).click()
   const kartu = page.locator('form.kartu-soal')
@@ -68,7 +68,7 @@ test('kebun: tanam biji gratis, siram, jawab soal, lalu jual', async ({ page }) 
   expect(k!.batang.length).toBe(tumbuh ? 1 : 0)
 
   await page.getByRole('button', { name: 'Kembali ke kebun' }).click()
-  await page.getByRole('button', { name: tumbuh ? /^Jual \d+ koin$/ : 'Cabut' }).click()
+  await page.getByRole('button', { name: tumbuh ? /^Jual \d+$/ : 'Cabut' }).click()
   await expect(page.getByRole('heading', { name: 'Pot kosong' })).toBeVisible()
   const { data: akhir } = await db.from('kebun').select('koin,koin_total,biji').eq('user_id', userId).single()
   expect(akhir!.biji).toBeNull()
@@ -77,7 +77,7 @@ test('kebun: tanam biji gratis, siram, jawab soal, lalu jual', async ({ page }) 
   await expect(page.locator('.kebun-angka dd').first()).toHaveText(String(akhir!.koin))
 
   // Papan pohon Kacang mencatat rekor walau pohonnya sudah dijual.
-  await page.getByRole('link', { name: 'Pohon Kacang' }).click()
+  await page.getByRole('link', { name: 'Kacang', exact: true }).click()
   if (tumbuh) await expect(page.locator('.daftar-peringkat li.saya')).toBeVisible()
 })
 
@@ -92,8 +92,8 @@ test('ular: mulai, makan apel atau menabrak, skor tersimpan', async ({ page }) =
     await expect(kartu.or(kalah)).toBeVisible({ timeout: 15_000 })
     if (await kalah.isVisible()) break
     await jawab(kartu)
+    // Setelah dijawab, permainan kembali sendiri lewat hitung mundur; tombol ini mempercepatnya.
     await page.getByRole('button', { name: 'Lanjut main' }).click()
-    await page.getByRole('button', { name: 'Lanjut', exact: true }).click()
   }
   await expect(kalah).toBeVisible({ timeout: 15_000 })
   const skor = Number(await page.locator('.skor-ular').innerText())
