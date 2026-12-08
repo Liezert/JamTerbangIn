@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Avatar } from '@/components/Avatar'
 import { GrafikNilai } from '@/components/GrafikNilai'
+import { TombolSertifikat } from '@/components/Bagikan'
 import { BilahPangkat, LambangPangkat } from '@/components/Pangkat'
 import { UbahFoto } from '@/components/UbahFoto'
 import { db, pasti } from '@/lib/db'
@@ -103,6 +104,11 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
             </div>
           </div>
           <BilahPangkat jumlah={jumlah} />
+          {milikSendiri && jumlah > 0 && (
+            <div className="deret-tombol">
+              <TombolSertifikat jenis="pangkat" label="E-sertifikat pangkat" />
+            </div>
+          )}
           <ol className="tangga-pangkat" aria-label="Urutan pangkat">
             {PANGKAT.map((p) => (
               <li key={p.nama} aria-current={p.nama === pkt.nama ? 'step' : undefined} className={jumlah < p.mulai ? 'terkunci' : undefined}>
@@ -182,6 +188,11 @@ export default async function Profil({ params }: PageProps<'/profil/[username]'>
                     </div>
                   </div>
                   <GrafikNilai data={p.d.slice(-10)} />
+                  {milikSendiri && p.bank && (
+                    <div className="deret-tombol">
+                      <TombolSertifikat jenis="nilai" bankId={p.id} label="E-sertifikat nilai terbaik" />
+                    </div>
+                  )}
                 </section>
               )
             })}

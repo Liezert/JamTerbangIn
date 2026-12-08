@@ -159,7 +159,7 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
         </div>
       ) : (
         <div className="kartu gulir">
-          <table className="tabel">
+          <table className="tabel tabel-tumpuk">
             <thead>
               <tr>
                 <th scope="col">Nama pengguna</th>
@@ -186,10 +186,16 @@ export function DaftarPeserta({ baris, kini }: { baris: BarisPeserta[]; kini: nu
                       </span>
                     </div>
                   </td>
-                  <td className="mono">{tanggal(b.created_at)}</td>
-                  <td className="mono">{b.percobaan}</td>
-                  <td className="redup">{b.terakhir ? relatif(b.terakhir, kini) : 'Belum pernah'}</td>
-                  <td>
+                  <td className="mono" data-label="Terdaftar">
+                    {tanggal(b.created_at)}
+                  </td>
+                  <td className="mono" data-label="Percobaan">
+                    {b.percobaan}
+                  </td>
+                  <td className="redup" data-label="Terakhir aktif">
+                    {b.terakhir ? relatif(b.terakhir, kini) : 'Belum pernah'}
+                  </td>
+                  <td data-label="Status">
                     {b.diblokir ? (
                       <span className="chip chip-salah">
                         <Ikon n="gembok" ukuran={14} /> Diblokir

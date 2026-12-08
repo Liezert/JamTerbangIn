@@ -16,6 +16,7 @@ import { STATUS_RENCANA } from '@/lib/relawan'
 import { rencanaBerjalan } from '@/lib/relawan-server'
 import { halamanUntuk } from '@/lib/sesi'
 import type { Hasil } from '@/lib/soal'
+import { dalamTahun, tahunWrapped } from '@/lib/wrapped'
 
 export const metadata: Metadata = { title: 'Beranda' }
 
@@ -78,6 +79,8 @@ export default async function Beranda() {
     jejak = soal.map((q) => ({ id: q.id, hasil: riwayat.get(q.id) }))
   }
   const belum = jejak.filter((j) => !j.hasil).length
+  const tahunWr = tahunWrapped(new Date())
+  const adaWrapped = tahunWr !== null && percobaan.some((a) => dihitung(a) && dalamTahun(a.selesai_at!, tahunWr))
   const tryout = percobaan.filter(dihitung).length
   const pkt = pangkat(tryout)
   const ucapan = [
@@ -112,6 +115,19 @@ export default async function Beranda() {
           <BilahPangkat jumlah={tryout} />
         </Link>
       </section>
+
+      {adaWrapped && (
+        <Link href="/wrapped" className="kartu kartu-wrapped" aria-label={`Buka JamTerbangIn Wrapped ${tahunWr}`}>
+          <Sprite n="pipit" skala={4} />
+          <span style={{ minWidth: 0 }}>
+            <b>Wrapped {tahunWr} sudah siap</b>
+            <span>Lihat setahun terbangmu: rute favorit, nilai terbaik, jam favorit, dan pangkatmu.</span>
+          </span>
+          <span className="btn btn-primer" aria-hidden="true">
+            Buka
+          </span>
+        </Link>
+      )}
 
       {sorot &&
         (() => {

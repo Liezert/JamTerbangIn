@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
+import { TombolSertifikat } from '@/components/Bagikan'
 import { MulaiTes } from '@/components/Form'
 import { Pembahasan } from '@/components/Pembahasan'
 import { Sprite } from '@/components/Piksel'
@@ -17,6 +18,7 @@ import {
   type Bank,
   type Percobaan,
 } from '@/lib/percobaan'
+import { dihitung } from '@/lib/peringkat'
 import { halamanUntuk } from '@/lib/sesi'
 
 export const metadata: Metadata = { title: 'Hasil' }
@@ -137,6 +139,7 @@ export default async function HalamanHasil({ params }: PageProps<'/hasil/[id]'>)
             <Link href="/beranda" className="btn btn-sekunder">
               Kembali ke beranda
             </Link>
+            {dihitung(a) && <TombolSertifikat jenis="nilai" bankId={bank.id} label="E-sertifikat nilai terbaik" className="btn btn-hantu" />}
           </div>
         </section>
 

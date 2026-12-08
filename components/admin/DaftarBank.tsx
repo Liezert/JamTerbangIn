@@ -57,7 +57,7 @@ export function DaftarBank({ banks, kini }: { banks: BarisBank[]; kini: number }
         </div>
       </div>
       <div className="kartu gulir">
-        <table className="tabel">
+        <table className="tabel tabel-tumpuk">
           <thead>
             <tr>
               <th scope="col">Nama</th>
@@ -84,17 +84,21 @@ export function DaftarBank({ banks, kini }: { banks: BarisBank[]; kini: number }
                     </div>
                   </div>
                 </td>
-                <td className="mono">{b.jumlah_soal}</td>
-                <td>
+                <td className="mono" data-label="Soal">
+                  {b.jumlah_soal}
+                </td>
+                <td data-label="Status">
                   <ChipStatus status={b.status} tanpaKunci={b.jumlah_soal - b.jumlah_berkunci} />
                   {b.jumlah_gambar_hilang > 0 && <div className="kecil redup">{b.jumlah_gambar_hilang} soal gambarnya belum ada</div>}
                 </td>
-                <td>
+                <td data-label="Dikerjakan">
                   <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }} className="redup">
                     <Ikon n="orang" ukuran={16} /> {b.pengerja ? `${b.pengerja} peserta` : 'Belum dibuka'}
                   </span>
                 </td>
-                <td className="redup">{relatif(b.updated_at, kini)}</td>
+                <td className="redup" data-label="Diubah">
+                  {relatif(b.updated_at, kini)}
+                </td>
                 <td className="aksi">
                   <Link href={`/admin/bank/${b.id}`} className="btn btn-sekunder" aria-label={`Ubah ${b.judul}`}>
                     Ubah

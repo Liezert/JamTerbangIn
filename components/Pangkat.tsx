@@ -3,7 +3,7 @@ import { jalur } from '@/lib/sprite'
 
 // Lambang pangkat 12x12 piksel, makin tinggi makin rumit: koin, perisai, perisai bermahkota, kristal, berlian, permata bersayap.
 // # garis, w kilau, h terang, m warna utama, d bayangan. Warna per pangkat diatur di CSS (.p-bronze dan seterusnya).
-const PETA: Record<NamaPangkat, string[]> = {
+export const PETA_PANGKAT: Record<NamaPangkat, string[]> = {
   Bronze: [
     '....####....',
     '..##hhmm##..',
@@ -90,7 +90,7 @@ const PETA: Record<NamaPangkat, string[]> = {
   ],
 }
 const NADA: Record<string, string> = { '#': 'garis', w: 'kilau', h: 't1', m: 't2', d: 't3' }
-const JALUR = Object.fromEntries(Object.entries(PETA).map(([nama, peta]) => [nama, jalur(peta)])) as Record<NamaPangkat, ReturnType<typeof jalur>>
+const JALUR = Object.fromEntries(Object.entries(PETA_PANGKAT).map(([nama, peta]) => [nama, jalur(peta)])) as Record<NamaPangkat, ReturnType<typeof jalur>>
 
 /** Lambang piksel pangkat. Dekoratif: nama pangkat selalu tertulis di sebelahnya. */
 export function LambangPangkat({ nama, besar }: { nama: NamaPangkat; besar?: boolean }) {

@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
+import { tahunWrapped } from '../lib/wrapped'
 import { contohBank } from '../tests/contoh'
 
 // Butuh .env.local yang sama dengan aplikasi. Data uji dihapus lagi di akhir.
@@ -338,6 +339,30 @@ test('peserta daftar, masuk, mengerjakan, mengumpulkan, lalu melihat hasil', asy
   await expect(page.locator('.profil-identitas img.avatar')).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('.akun img.avatar')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ganti foto' })).toBeVisible()
+
+  // E-sertifikat pangkat dari profil: halaman publik bisa dibuka tanpa akun, gambarnya PNG.
+  await page.getByRole('button', { name: 'E-sertifikat pangkat' }).click()
+  await expect(page).toHaveURL(/\/sertifikat\/[\w-]+\.[\w-]+\.[\w-]+$/, { timeout: 30_000 })
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${peserta.u} meraih pangkat Bronze`)
+  const tamu = await browser.newPage()
+  await tamu.goto(page.url())
+  await expect(tamu.getByText('Sertifikat asli.')).toBeVisible()
+  const png = await tamu.request.get(`${page.url()}/gambar`)
+  expect(png.headers()['content-type']).toBe('image/png')
+  await tamu.close()
+
+  // Wrapped tahunan (Desember sampai pertengahan Januari): kartu di Beranda, cerita layar penuh, kartu ringkasan PNG.
+  if (tahunWrapped(new Date())) {
+    await page.goto('/beranda')
+    await page.getByRole('link', { name: /Buka JamTerbangIn Wrapped/ }).click()
+    await expect(page.getByRole('heading', { name: /Wrapped \d{4}/ })).toBeVisible()
+    const ringkasan = page.getByRole('heading', { name: 'Rekap terbangmu' })
+    for (let k = 0; k < 12 && !(await ringkasan.isVisible()); k++) await page.getByRole('button', { name: 'Slide berikutnya' }).click()
+    await expect(ringkasan).toBeVisible()
+    await expect(page.locator('.wr-kartu-ringkas')).toContainText('1')
+    const kartu = await page.request.get('/wrapped/gambar')
+    expect(kartu.headers()['content-type']).toBe('image/png')
+  }
 })
 
 test('admin melihat laporan soal lalu menerapkan saran jawaban', async ({ page }) => {

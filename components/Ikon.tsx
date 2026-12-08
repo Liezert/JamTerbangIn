@@ -84,6 +84,16 @@ const JALUR = {
       <path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9" />
     </>
   ),
+  bagikan: (
+    <path d="M14.5 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM5.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM14.5 17.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM7.3 11l5.4 3.1M12.7 5.9 7.3 9" />
+  ),
+  sertifikat: (
+    <>
+      <path d="M3.5 4h13v9h-13z" />
+      <path d="M6.5 7h7M6.5 9.5h4M13 11.5v6l1.5-1.2 1.5 1.2v-6" />
+    </>
+  ),
+  jeda: <path d="M7 4.5v11M13 4.5v11" />,
 } satisfies Record<string, ReactNode>
 
 export type NamaIkon = keyof typeof JALUR

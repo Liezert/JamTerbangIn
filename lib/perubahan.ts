@@ -3,6 +3,15 @@ export type Perubahan = { tanggal: string; judul: string; isi: string[] }
 
 export const PERUBAHAN: Perubahan[] = [
   {
+    tanggal: '2026-12-08',
+    judul: 'Wrapped 2026, e-sertifikat, dan tombol yang lebih rapi',
+    isi: [
+      'JamTerbangIn Wrapped 2026: buka kartunya di Beranda untuk melihat setahun terbangmu, mulai dari rute favorit, nilai terbaik, jam favorit, rekor beruntun, sampai pangkatmu. Kartu ringkasannya bisa dibagikan ke story atau diunduh.',
+      'E-sertifikat: bagikan pangkatmu dari profil, atau nilai terbaikmu di sebuah ujian dari profil dan halaman hasil. Tautannya bisa dibuka siapa saja, lengkap dengan tanda keasliannya.',
+      'Menu Ekspor di editor bank soal tidak lagi tertutup form soal. Tabel admin kini nyaman dibuka di ponsel, dan tombol urutan opsi lebih mudah ditekan.',
+    ],
+  },
+  {
     tanggal: '2026-12-06',
     judul: 'Kerjakan soal dengan stik',
     isi: [
